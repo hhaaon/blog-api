@@ -806,6 +806,12 @@ mvn clean test
 
 ---
 
+## Deployment
+
+See [docs/deployment.md](docs/deployment.md) for a free setup on Render and Neon.
+
+---
+
 ## Production Logging Profile
 
 Run tests or the application with the production profile when structured JSON console logs are required.
