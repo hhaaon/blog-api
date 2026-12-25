@@ -50,10 +50,25 @@ UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';
 
 ## 4. Publish
 
-Save the article as a UTF-8 text file with an empty line between paragraphs:
+Write the article in Markdown, saved as UTF-8. The first line is the title:
+
+```markdown
+# My title
+
+The first paragraph.
+```
+
+Publish it. Without `-Api`, the script uses the address set at its top.
 
 ```powershell
-.\scripts\publish.ps1 -Api https://<your-api>.onrender.com -Email you@example.com -Title "My title" -File .\article.txt
+.\scripts\publish.ps1 -Email you@example.com -File .\articles\my-article.md
+```
+
+To correct a published post, edit the file and add the post's number, which is
+at the end of its address on the website (`?id=3`):
+
+```powershell
+.\scripts\publish.ps1 -Email you@example.com -File .\articles\my-article.md -Id 3
 ```
 
 ## 5. Website
