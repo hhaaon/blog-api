@@ -1,33 +1,28 @@
 <#
-Publishes a Markdown file, corrects a published post, or registers an account.
+Publishes a Markdown file or corrects a published post.
 
     .\scripts\publish.ps1 -Email you@example.com -File .\articles\my-article.md
     .\scripts\publish.ps1 -Email you@example.com -File .\articles\my-article.md -Id 3
-    .\scripts\publish.ps1 -Email you@example.com -Register
 
 The file's first line is its title: "# My title". With -Id, the file replaces
 that post. The password is asked for and never stored.
 #>
 param(
     [Parameter(Mandatory)] [string] $Email,
-    [string] $File,
+    [Parameter(Mandatory)] [string] $File,
     [long] $Id,
-    [switch] $Register,
     [string] $Api = 'https://blog-api-8704.onrender.com',
     [securestring] $Password
 )
 
 $ErrorActionPreference = 'Stop'
-if (-not $Register -and -not $File) { throw 'Give -File, or -Register.' }
 
-if ($File) {
-    $text = [System.IO.File]::ReadAllText((Resolve-Path $File).Path).Replace("`r`n", "`n").Trim()
-    if ($text -notmatch '^# +([^\n]+)\n+([\s\S]+)$') {
-        throw "The first line of $File must be the title, such as: # My title"
-    }
-    $title = $Matches[1].Trim()
-    $content = $Matches[2].Trim()
+$text = [System.IO.File]::ReadAllText((Resolve-Path $File).Path).Replace("`r`n", "`n").Trim()
+if ($text -notmatch '^# +([^\n]+)\n+([\s\S]+)$') {
+    throw "The first line of $File must be the title, such as: # My title"
 }
+$title = $Matches[1].Trim()
+$content = $Matches[2].Trim()
 
 $Api = $Api.TrimEnd('/')
 if (-not $Password) { $Password = Read-Host 'Password' -AsSecureString }
@@ -54,11 +49,6 @@ function Send-Json($Method, $Path, $Body) {
         -ContentType 'application/json; charset=utf-8' `
         -Headers @{ $csrf.headerName = $csrf.token } `
         -Body ([System.Text.Encoding]::UTF8.GetBytes((ConvertTo-Json $Body)))
-}
-
-if ($Register) {
-    Send-Json Post '/auth/register' @{ email = $Email; password = $plain }
-    return
 }
 
 Send-Json Post '/auth/login' @{ email = $Email; password = $plain } | Out-Null
