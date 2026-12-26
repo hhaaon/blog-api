@@ -49,6 +49,14 @@ public class SecurityConfig {
             connect-src 'self'; img-src 'self' https: data:; \
             base-uri 'none'; form-action 'none'; frame-ancestors 'none'""";
 
+    /** For every visitor. What the editor loads still needs a sign-in. */
+    private static final String[] PUBLIC_PAGES = {
+            "/posts/**",
+            "/",
+            "/index.html",
+            "/editor/**"
+    };
+
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
@@ -115,19 +123,10 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
 
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/posts/**"
-                        )
+                        .requestMatchers(HttpMethod.GET, PUBLIC_PAGES)
                         .permitAll()
 
-                        // The editor page. Its data still needs a sign-in.
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/",
-                                "/index.html",
-                                "/editor/**"
-                        )
+                        .requestMatchers(HttpMethod.HEAD, PUBLIC_PAGES)
                         .permitAll()
 
                         .requestMatchers(
