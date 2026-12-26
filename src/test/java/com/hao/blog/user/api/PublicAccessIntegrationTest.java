@@ -3,6 +3,8 @@ package com.hao.blog.user.api;
 import com.hao.blog.testsupport.PostgresTestConfiguration;
 import com.hao.blog.user.application.RegistrationService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -13,6 +15,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -35,6 +39,17 @@ class PublicAccessIntegrationTest {
 
     @Autowired
     private RegistrationService registrationService;
+
+    /** Link checkers use HEAD, which must be answered like GET. */
+    @ParameterizedTest
+    @CsvSource({"/posts, 200", "/posts/1, 404", "/, 200", "/admin/posts, 401"})
+    void headRequest_getsTheStatusOfAGetRequest(
+            String path,
+            int expectedStatus
+    ) throws Exception {
+        mockMvc.perform(head(path)).andExpect(status().is(expectedStatus));
+        mockMvc.perform(get(path)).andExpect(status().is(expectedStatus));
+    }
 
     @Test
     void closedRegistration_isForbidden() throws Exception {

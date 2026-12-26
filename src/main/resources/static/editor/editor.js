@@ -318,6 +318,14 @@ function restoreUnsavedText() {
     showStatus("Your unsaved text is back.");
 }
 
+// Windows PowerShell saves text as UTF-16, almost everything else as UTF-8.
+async function readText(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const isUtf16 = bytes[0] === 0xff && bytes[1] === 0xfe;
+
+    return new TextDecoder(isUtf16 ? "utf-16le" : "utf-8").decode(bytes);
+}
+
 // The rule of scripts/publish.ps1: a first line "# My title" is the title.
 function splitTitle(text) {
     const match = text.replace(/\r\n?/g, "\n").trim()
@@ -461,7 +469,7 @@ $("file").addEventListener("change", async () => {
     const [file] = $("file").files;
     if (!file) return;
 
-    const text = await file.text();
+    const text = await readText(file);
     $("file").value = "";
 
     if ($("content").value.trim() && !confirm("Replace the text in the editor?")) return;
