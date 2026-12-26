@@ -21,6 +21,8 @@ It runs the writing section of [my website](https://hhaaon.github.io/personal-we
 
 ![The editor with an article open: its title, its Markdown text, and buttons to preview, save, unpublish and delete it](docs/editor.png)
 
+The [playbook](docs/playbook.md) shows how to use it.
+
 The goal of the project is not to model every feature of a real blogging platform. It is to demonstrate the design, testing, security, persistence, and operational concerns of a backend service.
 
 ---
