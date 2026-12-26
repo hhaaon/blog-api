@@ -10,6 +10,9 @@ import java.time.Duration;
 @Validated
 @ConfigurationProperties(prefix = "app.cache")
 public record CacheProperties (
+        @DefaultValue("true")
+        boolean enabled,
+
         @DefaultValue("5m")
         @DurationMin(nanos = 0, inclusive = false)
         Duration ttl

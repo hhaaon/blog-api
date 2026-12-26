@@ -20,5 +20,5 @@ services:
       - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
         value: "3"
       # No Redis here: reads go to PostgreSQL. Remove when Redis is added.
-      - key: MANAGEMENT_HEALTH_REDIS_ENABLED
+      - key: APP_CACHE_ENABLED
         value: "false"
