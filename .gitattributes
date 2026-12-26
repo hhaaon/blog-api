@@ -1,2 +1,5 @@
 /mvnw text eol=lf
 *.cmd text eol=crlf
+
+# Keeps copied libraries out of the language statistics
+src/main/resources/static/editor/vendor/** linguist-vendored

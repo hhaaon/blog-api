@@ -40,6 +40,15 @@ import java.util.List;
 @EnableWebSecurity
 public class SecurityConfig {
 
+    /*
+     * For the editor page in static/. Articles may show images from other
+     * sites, but no code from anywhere else runs.
+     */
+    private static final String CONTENT_SECURITY_POLICY = """
+            default-src 'none'; script-src 'self'; style-src 'self'; \
+            connect-src 'self'; img-src 'self' https: data:; \
+            base-uri 'none'; form-action 'none'; frame-ancestors 'none'""";
+
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
@@ -50,6 +59,11 @@ public class SecurityConfig {
 
         http
                 .cors(Customizer.withDefaults())
+                .headers(headers -> headers
+                        .contentSecurityPolicy(policy -> policy
+                                .policyDirectives(CONTENT_SECURITY_POLICY)
+                        )
+                )
                 .authenticationProvider(
                         authenticationProvider
                 )
@@ -104,6 +118,15 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/posts/**"
+                        )
+                        .permitAll()
+
+                        // The editor page. Its data still needs a sign-in.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/",
+                                "/index.html",
+                                "/editor/**"
                         )
                         .permitAll()
 
