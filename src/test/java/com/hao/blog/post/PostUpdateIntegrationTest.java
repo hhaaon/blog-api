@@ -1,5 +1,6 @@
 package com.hao.blog.post;
 
+import com.hao.blog.post.application.PostChange;
 import com.hao.blog.post.application.PostService;
 import com.hao.blog.post.domain.Post;
 import com.hao.blog.post.persistence.PostEntity;
@@ -64,8 +65,7 @@ public class PostUpdateIntegrationTest {
         //Act
         Post updated = postService.updatePost(
                 postId,
-                "Changed",
-                "New content",
+                new PostChange("Changed", "New content", null, null),
                 authorId,
                 UserRole.USER
         );

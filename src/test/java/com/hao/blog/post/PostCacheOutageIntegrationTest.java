@@ -1,10 +1,12 @@
 package com.hao.blog.post;
 
+import com.hao.blog.post.application.PostChange;
 import com.hao.blog.post.application.PostService;
 import com.hao.blog.post.application.PostView;
 import com.hao.blog.post.domain.Post;
 import com.hao.blog.testsupport.PostgresTestConfiguration;
 import com.hao.blog.testsupport.RedisTestConfiguration;
+import com.hao.blog.user.domain.UserRole;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -14,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.testcontainers.containers.GenericContainer;
 
+import java.time.Duration;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -43,12 +46,13 @@ class PostCacheOutageIntegrationTest {
     }
 
     @Test
-    void getPost_whenRedisIsDown_fallsBackToPostgres() {
+    void whenRedisIsDown_readsAndUpdatesStillWorkQuickly() {
         Long ownerId = insertUser();
 
         Post created = postService.createPost(
                 "Redis outage test",
                 "PostgreSQL should still serve this post",
+                true,
                 ownerId
         );
 
@@ -59,7 +63,9 @@ class PostCacheOutageIntegrationTest {
 
         assertFalse(redisContainer.isRunning());
 
-        PostView result = assertDoesNotThrow(
+        // A fallback that keeps the reader waiting is not a fallback.
+        PostView result = assertTimeout(
+                Duration.ofSeconds(5),
                 () -> postService.getPost(created.id())
         );
 
@@ -70,6 +76,21 @@ class PostCacheOutageIntegrationTest {
                 result.content()
         );
         assertEquals(ownerId, result.authorId());
+
+        assertTimeout(
+                Duration.ofSeconds(5),
+                () -> postService.updatePost(
+                        created.id(),
+                        new PostChange("Updated during the outage", "Still saved", null, null),
+                        ownerId,
+                        UserRole.USER
+                )
+        );
+
+        assertEquals(
+                "Updated during the outage",
+                postService.getPost(created.id()).title()
+        );
     }
 
     private Long insertUser() {

@@ -19,6 +19,13 @@ services:
       # Free database plans allow few connections, and each one costs memory.
       - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
         value: "3"
+      # Only the author publishes. Set to "true" for a moment to add an account.
+      - key: APP_AUTH_REGISTRATION_ENABLED
+        value: "false"
+      # Trust the proxy's headers: secure cookies, and the sign-in limit counts
+      # visitors instead of the proxy.
+      - key: SERVER_FORWARD_HEADERS_STRATEGY
+        value: native
       # No Redis here: reads go to PostgreSQL. Remove when Redis is added.
-      - key: MANAGEMENT_HEALTH_REDIS_ENABLED
+      - key: APP_CACHE_ENABLED
         value: "false"

@@ -8,6 +8,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,14 +30,9 @@ public class JpaPostRepositoryAdapter implements PostRepository {
                         post.authorId()
                 );
 
-        PostEntity result = repository.save(postEntity);
+        postEntity.setPublishedAt(post.publishedAt());
 
-        return new Post(
-                result.getId(),
-                result.getTitle(),
-                result.getContent(),
-                result.getAuthorId()
-        );
+        return toDomain(repository.save(postEntity));
     }
 
     @Override
@@ -46,16 +42,54 @@ public class JpaPostRepositoryAdapter implements PostRepository {
     }
 
     @Override
-    public PageResult<Post> findAll(int page, int size) {
-        PageRequest pageRequest = PageRequest.of(
-                page,
-                size,
-                Sort.by(Sort.Direction.DESC, "id")
+    public PageResult<Post> findPublished(int page, int size) {
+        Sort newestFirst =
+                Sort.by(Sort.Direction.DESC, "publishedAt", "id");
+
+        return toPageResult(
+                repository.findByPublishedAtIsNotNull(
+                        PageRequest.of(page, size, newestFirst)
+                )
         );
+    }
 
-        Page<PostEntity> result =
-                repository.findAll(pageRequest);
+    @Override
+    public PageResult<Post> findAll(int page, int size) {
+        Sort lastChangedFirst =
+                Sort.by(Sort.Direction.DESC, "updatedAt", "id");
 
+        return toPageResult(
+                repository.findAll(
+                        PageRequest.of(page, size, lastChangedFirst)
+                )
+        );
+    }
+
+    @Override
+    public Optional<Post> update(
+            Long id,
+            String title,
+            String content,
+            Instant publishedAt
+    ) {
+        return repository.findById(id)
+                .map(entity -> {
+                    entity.update(title, content);
+                    entity.setPublishedAt(publishedAt);
+
+                    // Write now, so the result has the new version and time.
+                    repository.flush();
+
+                    return toDomain(entity);
+                });
+    }
+
+    @Override
+    public void delete(Long id) {
+        repository.deleteById(id);
+    }
+
+    private PageResult<Post> toPageResult(Page<PostEntity> result) {
         List<Post> items = result.getContent()
                 .stream()
                 .map(this::toDomain)
@@ -70,26 +104,15 @@ public class JpaPostRepositoryAdapter implements PostRepository {
         );
     }
 
-    @Override
-    public Optional<Post> update(
-            Long id,
-            String title,
-            String content
-    ) {
-        return repository.findById(id)
-                .map(entity -> {
-                    entity.update(title, content);
-
-                    return toDomain(entity);
-                });
-    }
-
     private Post toDomain(PostEntity entity) {
         return new Post(
                 entity.getId(),
                 entity.getTitle(),
                 entity.getContent(),
-                entity.getAuthorId()
+                entity.getAuthorId(),
+                entity.getPublishedAt(),
+                entity.getUpdatedAt(),
+                entity.getVersion()
         );
     }
 }

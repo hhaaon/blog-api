@@ -17,6 +17,12 @@ The project started as a simple Blog API and was progressively extended to pract
 - structured production logging
 - unit, MVC, and integration testing with real infrastructure
 
+It runs the writing section of [my website](https://hhaaon.github.io/personal-website/blog.html), and it comes with an editor for writing and publishing the articles in the browser:
+
+![The editor with an article open: its title, its Markdown text, and buttons to preview, save, unpublish and delete it](docs/editor.png)
+
+The [playbook](docs/playbook.md) shows how to use it.
+
 The goal of the project is not to model every feature of a real blogging platform. It is to demonstrate the design, testing, security, persistence, and operational concerns of a backend service.
 
 ---
@@ -24,7 +30,7 @@ The goal of the project is not to model every feature of a real blogging platfor
 ## Tech Stack
 
 - Java 21
-- Spring Boot 4.1.1
+- Spring Boot 4.1.4
 - Spring MVC
 - Spring Security
 - Spring Data JPA / Hibernate
@@ -37,6 +43,8 @@ The goal of the project is not to model every feature of a real blogging platfor
 - JUnit 5
 - Mockito
 - Testcontainers
+- Docker
+- GitHub Actions
 
 ---
 
@@ -152,13 +160,28 @@ PostgreSQL is the source of truth. Redis is an optimization.
 
 ## API
 
+| Request | Allowed for | Purpose |
+|---|---|---|
+| `GET /posts` | everyone | list published posts |
+| `GET /posts/{id}` | everyone | read a published post |
+| `GET /admin/posts` | ADMIN | list all posts, drafts included |
+| `POST /posts` | ADMIN | publish a post or save a draft |
+| `PUT /posts/{id}` | owner or ADMIN | change, publish or unpublish a post |
+| `DELETE /posts/{id}` | owner or ADMIN | delete a post |
+| `GET /auth/csrf` | everyone | get the token that `POST`, `PUT` and `DELETE` need |
+| `POST /auth/register` | everyone, unless closed | create an account |
+| `POST /auth/login` | everyone | sign in |
+| `POST /auth/logout` | everyone | sign out |
+| `GET /auth/me` | signed-in users | see the current account |
+| `PUT /auth/password` | signed-in users | change the password |
+
 ### Register
 
 ```http
 POST /auth/register
 ```
 
-Creates a new user.
+Creates a new user. A blog with a single author can close registration with `APP_AUTH_REGISTRATION_ENABLED=false`.
 
 Important behavior:
 
@@ -166,6 +189,7 @@ Important behavior:
 - passwords are encoded before persistence
 - duplicate email is rejected
 - clients cannot assign themselves privileged roles
+- passwords need at least 8 characters, and at most the 72 bytes that BCrypt accepts
 - CSRF protection applies
 
 ---
@@ -179,6 +203,8 @@ POST /auth/login
 Authenticates credentials and creates session-backed authentication.
 
 The authenticated identity comes from server-side user data, not from values supplied by the client.
+
+`POST /auth/logout` ends the session.
 
 ---
 
@@ -194,13 +220,35 @@ Requires authentication.
 
 ---
 
+### Change Password
+
+```http
+PUT /auth/password
+```
+
+```json
+{"currentPassword": "...", "newPassword": "..."}
+```
+
+Requires authentication and the current password, so an unattended browser is not enough to take over the account.
+
+Every other session of the account ends.
+
+---
+
 ### Create Post
 
 ```http
 POST /posts
 ```
 
-Requires authentication.
+```json
+{"title": "My title", "content": "Text in **Markdown**", "published": false}
+```
+
+Requires the ADMIN role.
+
+With `"published": false` the post is a draft. Without `published`, it is public at once.
 
 The post author is derived from the authenticated principal.
 
@@ -216,6 +264,8 @@ GET /posts/{id}
 
 Public read endpoint.
 
+A draft answers with `404`, like a post that does not exist.
+
 Successful reads are cached in Redis.
 
 ---
@@ -226,9 +276,11 @@ Successful reads are cached in Redis.
 GET /posts?page={page}&size={size}
 ```
 
-Returns paginated posts.
+Returns paginated posts, the newest publication first. Drafts are left out.
 
 Pagination prevents an unbounded API response.
+
+`GET /admin/posts` works the same way for admins, but includes drafts and starts with the last change.
 
 This endpoint is intentionally not part of the current individual-post Redis caching strategy.
 
@@ -240,7 +292,14 @@ This endpoint is intentionally not part of the current individual-post Redis cac
 PUT /posts/{id}
 ```
 
+```json
+{"title": "My title", "content": "New text", "published": true, "version": 3}
+```
+
 Requires authentication.
+
+- `published` publishes the post or turns it back into a draft. Left out, it does not change.
+- `version` is the version the writer started from. If the post has changed since, the answer is `409` and nothing is overwritten. Left out, this check is skipped.
 
 Authorization policy:
 
@@ -251,6 +310,57 @@ owner OR ADMIN
 A normal authenticated user cannot modify another user's post.
 
 Admin override allows the modification but does not transfer ownership.
+
+---
+
+### Delete Post
+
+```http
+DELETE /posts/{id}
+```
+
+Follows the same authorization policy as an update.
+
+---
+
+### Errors
+
+Errors have a code for programs and a message for people:
+
+```json
+{"code": "POST_NOT_FOUND", "message": "Post not found: 42"}
+```
+
+Invalid input names each field:
+
+```json
+{"code": "VALIDATION_FAILED", "errors": {"title": "must not be blank"}}
+```
+
+| Status | Codes |
+|---|---|
+| 400 | `VALIDATION_FAILED`, `WRONG_PASSWORD`, `BAD_REQUEST` |
+| 401 | `NOT_SIGNED_IN`, `INVALID_CREDENTIALS` |
+| 403 | `ACCESS_DENIED`, `POST_ACCESS_DENIED`, `INVALID_CSRF_TOKEN`, `REGISTRATION_CLOSED` |
+| 404 | `POST_NOT_FOUND`, `NOT_FOUND` |
+| 409 | `POST_CONFLICT`, `DUPLICATE_EMAIL` |
+| 429 | `TOO_MANY_ATTEMPTS`, with a `Retry-After` header |
+| 500 | `INTERNAL_ERROR` |
+
+---
+
+## Editor
+
+The API serves an editor at its own address, `/`. Because the page and the API share one origin, the session cookie and the CSRF token work without cross-site cookies.
+
+- drafts and published posts in one list
+- a preview that renders Markdown the way the website does
+- text that is not saved yet survives a closed tab and an expired session
+- a warning before replacing a post that was changed on another device
+
+The page itself is public. The posts it loads need an admin's session.
+
+Articles may contain HTML, so the preview removes anything that could run code. A strict `Content-Security-Policy` blocks what could still slip through.
 
 ---
 
@@ -286,6 +396,16 @@ HTTP session
 ```
 
 Subsequent requests load authentication from the session.
+
+Each of them also compares the session with the stored account. A new password or role therefore ends every session that still holds the old one.
+
+---
+
+## Password Guessing
+
+Ten attempts from one client address within 15 minutes lead to `429 Too Many Requests`. Failed sign-ins, failed password changes and registrations count.
+
+The limit counts addresses rather than accounts. Otherwise anyone who knows an email address could lock its owner out.
 
 ---
 
@@ -407,6 +527,7 @@ Current migrations cover areas including:
 - optimistic-lock versioning
 - users
 - post ownership
+- drafts and publication dates
 
 ---
 
@@ -460,6 +581,8 @@ Client A updates
 Client B attempts update using stale version 1
 → optimistic locking detects conflict
 ```
+
+The database only detects changes that are saved at the same moment. A writer may keep a post open for hours, so the API also returns the version, and an update can send it back.
 
 This project uses optimistic locking as protection against lost updates rather than pessimistically locking every read.
 
@@ -521,9 +644,9 @@ This avoids turning a temporary absence into a longer stale negative result.
 
 Creating a new post does not require invalidating an individual post cache entry because no previous individual entry should exist for the newly generated ID.
 
-### Update
+### Update and delete
 
-A successful update evicts:
+A successful update or delete evicts:
 
 ```text
 posts::<id>
@@ -549,6 +672,8 @@ DB transaction rolls back
 → do not evict because authoritative data did not change
 ```
 
+The eviction finishes before the writer gets an answer, so reading the post again shows the change.
+
 This reduces incorrect cache invalidation around failed updates.
 
 It does not make PostgreSQL and Redis one distributed atomic transaction. Small race windows still exist, which is a known limitation.
@@ -569,25 +694,31 @@ cache GET fails
 
 For cache write or eviction failures, PostgreSQL remains authoritative and the request is not converted into a database failure merely because the optimization layer failed.
 
+A lost connection fails at once, so readers do not notice it. If Redis hangs instead, each cache command is given up after two seconds, which delays a read by about four.
+
 This is deliberate graceful degradation.
 
 The tradeoff is that an eviction failure can temporarily leave stale cached data until expiration.
+
+With `APP_CACHE_ENABLED=false` the API runs without Redis.
 
 ---
 
 ## Externalized Configuration
 
-Cache behavior is configured through typed Spring Boot configuration.
+Behavior is configured through typed Spring Boot configuration. Environment variables override the defaults:
 
-Example:
-
-```properties
-app.cache.ttl=5m
-```
+| Variable | Default | Meaning |
+|---|---|---|
+| `APP_CACHE_ENABLED` | `true` | cache posts in Redis |
+| `APP_CACHE_TTL` | `5m` | how long a cached post is kept |
+| `APP_AUTH_REGISTRATION_ENABLED` | `true` | let visitors create accounts |
+| `APP_AUTH_MAX_ATTEMPTS` | `10` | attempts allowed per client address |
+| `APP_AUTH_ATTEMPT_WINDOW` | `15m` | the time in which they are counted |
 
 Configuration is validated at startup.
 
-Invalid values such as a non-positive TTL cause configuration binding/startup validation to fail rather than silently running with an invalid cache policy.
+Invalid values such as a non-positive TTL cause configuration binding/startup validation to fail rather than silently running with an invalid policy.
 
 ---
 
@@ -631,7 +762,7 @@ The project's dependency policy is:
 
 PostgreSQL is a required dependency.
 
-Redis is optional because requests can fall back to PostgreSQL.
+Redis is optional because requests can fall back to PostgreSQL. It is not checked when the cache is switched off.
 
 This means:
 
@@ -779,7 +910,7 @@ These tests verify runtime failure policy rather than only successful startup.
 The latest verified full local run:
 
 ```text
-Tests run: 80
+Tests run: 132
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -803,6 +934,8 @@ Run:
 ```bash
 mvn clean test
 ```
+
+GitHub Actions runs the tests and builds the Docker image for every pull request.
 
 ---
 
@@ -832,7 +965,7 @@ Flyway owns schema evolution.
 
 Migration scripts are applied in version order when the application starts against the configured database.
 
-The project currently contains five migrations.
+The project currently contains six migrations.
 
 Do not manually modify an already-applied migration in a real environment. Add a new migration for subsequent schema changes.
 
@@ -890,14 +1023,14 @@ This is a learning and portfolio backend, not a complete production blogging pla
 Known limitations include:
 
 - no distributed deployment or high-availability architecture
-- no Kubernetes/deployment automation
+- sessions and attempt counts live in memory, so a restart signs everyone out
 - no message broker/event-driven processing
 - no distributed tracing
 - no advanced metrics/alerting platform
 - no OAuth/OIDC provider integration
 - no full-text search
-- no media/file upload system
-- no comprehensive rate limiting
+- no media/file upload system; images need an address elsewhere
+- no rate limiting beyond password guessing
 - Redis and PostgreSQL updates are not one distributed transaction
 - cache invalidation can still have small race windows
 - observability is intentionally limited to the scope required by this project
