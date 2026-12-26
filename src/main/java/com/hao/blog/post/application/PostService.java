@@ -4,8 +4,10 @@ import com.hao.blog.post.domain.PageResult;
 import com.hao.blog.post.domain.Post;
 import com.hao.blog.post.domain.PostRepository;
 import com.hao.blog.user.domain.UserRole;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class PostService {
@@ -33,7 +35,7 @@ public class PostService {
         return postRepository.save(post);
     }
 
-    @Transactional(readOnly = true)
+    // No transaction here: a post found in the cache needs no database connection.
     public PostView getPost(Long id) {
         return postCacheService.getPost(id);
     }
@@ -60,8 +62,28 @@ public class PostService {
         Post updated = postRepository.update(id, title, content)
                 .orElseThrow(() -> new PostNotFoundException(id));
 
-        postCacheService.evictPost(id);
+        evictAfterCommit(id);
 
         return updated;
+    }
+
+    /**
+     * Evicting earlier would let a reader put the old post back into the cache
+     * before the change is committed.
+     */
+    private void evictAfterCommit(Long id) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            postCacheService.evictPost(id);
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        postCacheService.evictPost(id);
+                    }
+                }
+        );
     }
 }

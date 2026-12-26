@@ -85,8 +85,6 @@ class PostCacheIntegrationTest {
         String rawJson = redisTemplate.opsForValue()
                 .get("posts::" + postId);
 
-        System.out.println("REDIS JSON = " + rawJson);
-
         assertThat(rawJson)
                 .contains("\"title\":\"Original title\"");
 
@@ -211,6 +209,36 @@ class PostCacheIntegrationTest {
 
         assertThat(rawJson)
                 .contains("\"title\":\"Updated title\"");
+    }
+
+    /*
+     * The writer is told "saved" and reads again at once. Repeated, because an
+     * eviction that finishes in the background only sometimes comes too late.
+     */
+    @Test
+    void readRightAfterUpdate_neverReturnsTheOldPost() {
+        Long ownerId = insertOwner();
+
+        Long postId = postService.createPost(
+                "Version 0",
+                "Content",
+                ownerId
+        ).id();
+
+        for (int version = 1; version <= 30; version++) {
+            postService.getPost(postId);
+
+            postService.updatePost(
+                    postId,
+                    "Version " + version,
+                    "Content",
+                    ownerId,
+                    UserRole.USER
+            );
+
+            assertThat(postService.getPost(postId).title())
+                    .isEqualTo("Version " + version);
+        }
     }
 
     private Long insertOwner() {
