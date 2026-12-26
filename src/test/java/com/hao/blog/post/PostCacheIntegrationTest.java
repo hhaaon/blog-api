@@ -1,5 +1,6 @@
 package com.hao.blog.post;
 
+import com.hao.blog.post.application.PostChange;
 import com.hao.blog.post.application.PostService;
 import com.hao.blog.post.application.PostView;
 import com.hao.blog.post.domain.Post;
@@ -57,6 +58,7 @@ class PostCacheIntegrationTest {
         Post created = postService.createPost(
                 "Original title",
                 "Original content",
+                true,
                 ownerId
         );
 
@@ -84,8 +86,6 @@ class PostCacheIntegrationTest {
          */
         String rawJson = redisTemplate.opsForValue()
                 .get("posts::" + postId);
-
-        System.out.println("REDIS JSON = " + rawJson);
 
         assertThat(rawJson)
                 .contains("\"title\":\"Original title\"");
@@ -147,6 +147,7 @@ class PostCacheIntegrationTest {
         Post created = postService.createPost(
                 "Original title",
                 "Original content",
+                true,
                 ownerId
         );
 
@@ -173,8 +174,7 @@ class PostCacheIntegrationTest {
          */
         postService.updatePost(
                 postId,
-                "Updated title",
-                "Updated content",
+                new PostChange("Updated title", "Updated content", null, null),
                 ownerId,
                 UserRole.USER
         );
@@ -211,6 +211,36 @@ class PostCacheIntegrationTest {
 
         assertThat(rawJson)
                 .contains("\"title\":\"Updated title\"");
+    }
+
+    /*
+     * The writer is told "saved" and reads again at once. Repeated, because an
+     * eviction that finishes in the background only sometimes comes too late.
+     */
+    @Test
+    void readRightAfterUpdate_neverReturnsTheOldPost() {
+        Long ownerId = insertOwner();
+
+        Long postId = postService.createPost(
+                "Version 0",
+                "Content",
+                true,
+                ownerId
+        ).id();
+
+        for (int version = 1; version <= 30; version++) {
+            postService.getPost(postId);
+
+            postService.updatePost(
+                    postId,
+                    new PostChange("Version " + version, "Content", null, null),
+                    ownerId,
+                    UserRole.USER
+            );
+
+            assertThat(postService.getPost(postId).title())
+                    .isEqualTo("Version " + version);
+        }
     }
 
     private Long insertOwner() {

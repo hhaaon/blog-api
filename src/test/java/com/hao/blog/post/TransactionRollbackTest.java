@@ -79,11 +79,11 @@ class TransactionRollbackTest {
         @Transactional
         void saveTwoPostsAndFail(Long authorId) {
             repository.save(
-                    new Post(null, "Post A", "Content A", authorId)
+                    new Post("Post A", "Content A", authorId, null)
             );
 
             repository.save(
-                    new Post(null, "Post B", "Content B", authorId)
+                    new Post("Post B", "Content B", authorId, null)
             );
 
             throw new IllegalStateException("Simulated failure");
@@ -92,18 +92,18 @@ class TransactionRollbackTest {
         @Transactional
         void saveTwoPostsSuccessfully(Long authorId) {
             repository.save(
-                    new Post(null, "Post A", "Content A", authorId)
+                    new Post("Post A", "Content A", authorId, null)
             );
 
             repository.save(
-                    new Post(null, "Post B", "Content B", authorId)
+                    new Post("Post B", "Content B", authorId, null)
             );
         }
 
         @Transactional
         void saveTwoPostsAndThrowCheckedException(Long authorId) throws IOException {
-            repository.save(new Post(null, "Checked A", "Content A", authorId));
-            repository.save(new Post(null, "Checked B", "Content B", authorId));
+            repository.save(new Post("Checked A", "Content A", authorId, null));
+            repository.save(new Post("Checked B", "Content B", authorId, null));
 
             throw new IOException("Checked failure");
         }
@@ -111,11 +111,11 @@ class TransactionRollbackTest {
         @Transactional(rollbackFor = IOException.class)
         void saveTwoPostsAndRollbackOnCheckedException(Long authorId) throws IOException {
             repository.save(
-                    new Post(null, "Rollback A", "Content A", authorId)
+                    new Post("Rollback A", "Content A", authorId, null)
             );
 
             repository.save(
-                    new Post(null, "Rollback B", "Content B", authorId)
+                    new Post("Rollback B", "Content B", authorId, null)
             );
 
             throw new IOException("Checked failure");

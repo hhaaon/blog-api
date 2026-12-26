@@ -1,5 +1,6 @@
 package com.hao.blog.post;
 
+import com.hao.blog.post.application.PostChange;
 import com.hao.blog.post.application.PostService;
 import com.hao.blog.post.persistence.PostEntity;
 import com.hao.blog.post.persistence.PostJpaRepository;
@@ -76,8 +77,7 @@ public class PostOptimisticLockingTest {
         //Act
         postService.updatePost(
                 postId,
-                "Changed",
-                "New content",
+                new PostChange("Changed", "New content", null, null),
                 authorId,
                 UserRole.USER
         );

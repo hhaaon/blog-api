@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Blog editor</title>
+    <meta name="robots" content="noindex">
+    <link rel="icon" href="editor/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="editor/editor.css">
+    <script src="editor/vendor/marked-18.4.1.js" defer></script>
+    <script src="editor/vendor/dompurify-3.5.1.js" defer></script>
+    <script src="editor/markdown.js" defer></script>
+    <script src="editor/editor.js" defer></script>
+</head>
+
+<body>
+
+    <header class="bar">
+        <h1>Blog editor</h1>
+        <a href="https://hhaaon.github.io/personal-website/blog.html">Read the blog</a>
+        <button type="button" id="change-password">Change password</button>
+        <button type="button" id="sign-out">Sign out</button>
+    </header>
+
+    <main>
+        <nav aria-label="Articles">
+            <button type="button" id="new-article">New article</button>
+            <!-- Filled in by editor.js -->
+            <ul id="articles"></ul>
+        </nav>
+
+        <section class="editor" aria-label="Article">
+            <p id="state"></p>
+
+            <label class="visually-hidden" for="title">Title</label>
+            <textarea id="title" rows="1" placeholder="Title"></textarea>
+
+            <div class="tools">
+                <button type="button" id="preview-toggle" aria-pressed="false">Preview</button>
+                <label class="button" for="file">Open a Markdown file</label>
+                <input
+                    class="visually-hidden"
+                    type="file"
+                    id="file"
+                    accept=".md,.markdown,.txt"
+                >
+            </div>
+
+            <label class="visually-hidden" for="content">Article text, in Markdown</label>
+            <textarea id="content" placeholder="Write in Markdown…"></textarea>
+
+            <article id="preview" class="article-body" tabindex="0" hidden></article>
+
+            <div class="actions">
+                <button type="button" id="publish" class="solid">Publish</button>
+                <button type="button" id="save-draft">Save draft</button>
+                <button type="button" id="save-changes" class="solid" hidden>Save changes</button>
+                <button type="button" id="unpublish" hidden>Unpublish</button>
+                <button type="button" id="delete" class="danger" hidden>Delete</button>
+                <p id="status" role="status"></p>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="sign-in" aria-labelledby="sign-in-heading">
+        <form id="sign-in-form">
+            <h2 id="sign-in-heading">Sign in to write</h2>
+
+            <p>
+                Only the author has an account. To read, go to
+                <a href="https://hhaaon.github.io/personal-website/blog.html">the blog</a>.
+            </p>
+
+            <label for="email">Email</label>
+            <input
+                id="email"
+                type="email"
+                autocomplete="username"
+                required
+                autofocus
+            >
+
+            <label for="password">Password</label>
+            <input
+                id="password"
+                type="password"
+                autocomplete="current-password"
+                required
+            >
+
+            <p class="message" id="sign-in-message" role="alert"></p>
+
+            <button class="solid">Sign in</button>
+        </form>
+    </dialog>
+
+    <dialog id="password-dialog" aria-labelledby="password-heading">
+        <form id="password-form">
+            <h2 id="password-heading">Change password</h2>
+
+            <label for="current-password">Current password</label>
+            <input
+                id="current-password"
+                type="password"
+                autocomplete="current-password"
+                required
+            >
+
+            <label for="new-password">New password, 8 characters or more</label>
+            <input
+                id="new-password"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                required
+            >
+
+            <p class="message" id="password-message" role="alert"></p>
+
+            <div class="actions">
+                <button class="solid">Change password</button>
+                <button type="button" id="password-cancel">Cancel</button>
+            </div>
+        </form>
+    </dialog>
+
+</body>
+</html>

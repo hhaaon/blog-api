@@ -1,8 +1,7 @@
 package com.hao.blog.post.api;
 
+import com.hao.blog.post.application.PostChange;
 import com.hao.blog.post.application.PostService;
-import com.hao.blog.post.application.PostView;
-import com.hao.blog.post.domain.PageResult;
 import com.hao.blog.post.domain.Post;
 import com.hao.blog.user.security.AuthenticatedUser;
 import jakarta.validation.Valid;
@@ -13,7 +12,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
-import java.util.List;
 
 @RestController
 public class PostController {
@@ -30,40 +28,42 @@ public class PostController {
     public ResponseEntity<PostResponse> create(
             @Valid @RequestBody CreatePostRequest request,
             @AuthenticationPrincipal AuthenticatedUser principal
-            ) {
+    ) {
         Post createdPost = postService.createPost(
                 request.title(),
                 request.content(),
+                !Boolean.FALSE.equals(request.published()),
                 principal.id()
-        );
-
-        PostResponse response = new PostResponse(
-                createdPost.id(),
-                createdPost.title(),
-                createdPost.content()
         );
 
         URI location = URI.create("/posts/" + createdPost.id());
 
-        return ResponseEntity.
-                created(location).
-                body(response);
+        return ResponseEntity
+                .created(location)
+                .body(PostResponse.from(createdPost));
     }
 
     @GetMapping("/posts/{id}")
-    ResponseEntity<PostResponse> getPost(@PathVariable Long id) {
-        PostView post = postService.getPost(id);
-
-        PostResponse response = new PostResponse(
-                post.id(),
-                post.title(),
-                post.content()
-        );
-
-        return ResponseEntity.ok(response);
+    public PostResponse getPost(@PathVariable Long id) {
+        return PostResponse.from(postService.getPost(id));
     }
 
     @GetMapping("/posts")
+    public PageResponse<PostResponse> findPublished(
+            @RequestParam(defaultValue = "0")
+            @Min(0)
+            int page,
+
+            @RequestParam(defaultValue = "20")
+            @Min(1)
+            @Max(100)
+            int size
+    ) {
+        return PageResponse.of(postService.findPublished(page, size));
+    }
+
+    /** Drafts too, so SecurityConfig lets only admins in here. */
+    @GetMapping("/admin/posts")
     public PageResponse<PostResponse> findAll(
             @RequestParam(defaultValue = "0")
             @Min(0)
@@ -74,24 +74,7 @@ public class PostController {
             @Max(100)
             int size
     ) {
-        PageResult<Post> result = postService.findAll(page, size);
-
-        List<PostResponse> items = result.items()
-                .stream()
-                .map(p -> new PostResponse(
-                        p.id(),
-                        p.title(),
-                        p.content()
-                ))
-                .toList();
-
-        return new PageResponse<>(
-                items,
-                result.page(),
-                result.size(),
-                result.totalElements(),
-                result.totalPages()
-        );
+        return PageResponse.of(postService.findAll(page, size));
     }
 
     @PutMapping("/posts/{id}")
@@ -102,16 +85,26 @@ public class PostController {
     ) {
         Post updatedPost = postService.updatePost(
                 id,
-                request.title(),
-                request.content(),
+                new PostChange(
+                        request.title(),
+                        request.content(),
+                        request.published(),
+                        request.version()
+                ),
                 principal.id(),
                 principal.role()
         );
 
-        return new PostResponse(
-                updatedPost.id(),
-                updatedPost.title(),
-                updatedPost.content()
-        );
+        return PostResponse.from(updatedPost);
+    }
+
+    @DeleteMapping("/posts/{id}")
+    public ResponseEntity<Void> deletePost(
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthenticatedUser principal
+    ) {
+        postService.deletePost(id, principal.id(), principal.role());
+
+        return ResponseEntity.noContent().build();
     }
 }
