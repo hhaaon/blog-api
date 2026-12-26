@@ -908,7 +908,7 @@ These tests verify runtime failure policy rather than only successful startup.
 The latest verified full local run:
 
 ```text
-Tests run: 80
+Tests run: 132
 Failures: 0
 Errors: 0
 Skipped: 0
