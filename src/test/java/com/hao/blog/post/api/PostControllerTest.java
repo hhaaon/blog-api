@@ -1,6 +1,7 @@
 package com.hao.blog.post.api;
 
 import com.hao.blog.post.application.PostAccessDeniedException;
+import com.hao.blog.post.application.PostChange;
 import com.hao.blog.post.application.PostNotFoundException;
 import com.hao.blog.post.application.PostService;
 import com.hao.blog.post.application.PostView;
@@ -25,6 +26,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.util.List;
 
+import static com.hao.blog.testsupport.TestPosts.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -71,7 +73,7 @@ public class PostControllerTest {
     void createPost_validRequest_returns201WithCreatedPost() throws Exception {
         authenticateAs(OWNER);
 
-        Post createdPost = new Post(
+        Post createdPost = published(
                 1L,
                 "Learning Spring",
                 "My first post",
@@ -81,6 +83,7 @@ public class PostControllerTest {
         when(postService.createPost(
                 "Learning Spring",
                 "My first post",
+                true,
                 OWNER_ID
         )).thenReturn(createdPost);
 
@@ -105,6 +108,7 @@ public class PostControllerTest {
         verify(postService).createPost(
                 "Learning Spring",
                 "My first post",
+                true,
                 OWNER_ID
         );
     }
@@ -141,7 +145,10 @@ public class PostControllerTest {
                 1L,
                 "Title",
                 "Content",
-                10L
+                10L,
+                PUBLISHED_AT,
+                UPDATED_AT,
+                VERSION
         );
 
         when(postService.getPost(1L))
@@ -155,7 +162,13 @@ public class PostControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.title").value("Title"))
-                .andExpect(jsonPath("$.content").value("Content"));
+                .andExpect(jsonPath("$.content").value("Content"))
+                .andExpect(jsonPath("$.publishedAt")
+                        .value("2026-01-02T03:04:05Z"))
+                .andExpect(jsonPath("$.updatedAt")
+                        .value("2026-02-03T04:05:06Z"))
+                .andExpect(jsonPath("$.version").value(3))
+                .andExpect(jsonPath("$.authorId").doesNotExist());
 
         verify(postService).getPost(1L);
     }
@@ -183,8 +196,8 @@ public class PostControllerTest {
         // Arrange
         PageResult<Post> result = new PageResult<>(
                 List.of(
-                        new Post(5L, "Post 5", "Content 5", OWNER_ID),
-                        new Post(4L, "Post 4", "Content 4", OWNER_ID)
+                        published(5L, "Post 5", "Content 5", OWNER_ID),
+                        published(4L, "Post 4", "Content 4", OWNER_ID)
                 ),
                 0,
                 2,
@@ -192,7 +205,7 @@ public class PostControllerTest {
                 3
         );
 
-        when(postService.findAll(0, 2))
+        when(postService.findPublished(0, 2))
                 .thenReturn(result);
 
         //Act + Assert
@@ -208,7 +221,7 @@ public class PostControllerTest {
                 .andExpect(jsonPath("$.items[0].title").value("Post 5"))
                 .andExpect(jsonPath("$.items[1].id").value(4));
 
-        verify(postService).findAll(0, 2);
+        verify(postService).findPublished(0, 2);
     }
 
     @Test
@@ -231,7 +244,7 @@ public class PostControllerTest {
                 0
         );
 
-        when(postService.findAll(0, 20))
+        when(postService.findPublished(0, 20))
                 .thenReturn(result);
 
         mockMvc.perform(get("/posts"))
@@ -239,7 +252,7 @@ public class PostControllerTest {
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(20));
 
-        verify(postService).findAll(0, 20);
+        verify(postService).findPublished(0, 20);
     }
 
     @Test
@@ -275,8 +288,7 @@ public class PostControllerTest {
 
         when(postService.updatePost(
                 999L,
-                "Changed",
-                "New content",
+                new PostChange("Changed", "New content", null, null),
                 OWNER_ID,
                 UserRole.USER
         )).thenThrow(new PostNotFoundException(999L));
@@ -298,8 +310,7 @@ public class PostControllerTest {
 
         verify(postService).updatePost(
                 999L,
-                "Changed",
-                "New content",
+                new PostChange("Changed", "New content", null, null),
                 OWNER_ID,
                 UserRole.USER
         );
@@ -311,7 +322,7 @@ public class PostControllerTest {
 
         authenticateAs(OWNER);
 
-        Post updatedPost = new Post(
+        Post updatedPost = published(
                 1L,
                 "Changed",
                 "New content",
@@ -320,8 +331,7 @@ public class PostControllerTest {
 
         when(postService.updatePost(
                 1L,
-                "Changed",
-                "New content",
+                new PostChange("Changed", "New content", null, null),
                 OWNER_ID,
                 UserRole.USER
         )).thenReturn(updatedPost);
@@ -350,8 +360,7 @@ public class PostControllerTest {
 
         verify(postService).updatePost(
                 1L,
-                "Changed",
-                "New content",
+                new PostChange("Changed", "New content", null, null),
                 OWNER_ID,
                 UserRole.USER
         );
@@ -365,8 +374,7 @@ public class PostControllerTest {
 
         when(postService.updatePost(
                 1L,
-                "Changed",
-                "New content",
+                new PostChange("Changed", "New content", null, null),
                 OTHER_USER_ID,
                 UserRole.USER
         )).thenThrow(new PostAccessDeniedException());
@@ -393,8 +401,7 @@ public class PostControllerTest {
 
         verify(postService).updatePost(
                 1L,
-                "Changed",
-                "New content",
+                new PostChange("Changed", "New content", null, null),
                 OTHER_USER_ID,
                 UserRole.USER
         );
@@ -406,7 +413,7 @@ public class PostControllerTest {
 
         authenticateAs(ADMIN);
 
-        Post updatedPost = new Post(
+        Post updatedPost = published(
                 1L,
                 "Admin changed title",
                 "Admin changed content",
@@ -415,8 +422,7 @@ public class PostControllerTest {
 
         when(postService.updatePost(
                 1L,
-                "Admin changed title",
-                "Admin changed content",
+                new PostChange("Admin changed title", "Admin changed content", null, null),
                 OTHER_USER_ID,
                 UserRole.ADMIN
         )).thenReturn(updatedPost);
@@ -445,8 +451,7 @@ public class PostControllerTest {
 
         verify(postService).updatePost(
                 1L,
-                "Admin changed title",
-                "Admin changed content",
+                new PostChange("Admin changed title", "Admin changed content", null, null),
                 OTHER_USER_ID,
                 UserRole.ADMIN
         );

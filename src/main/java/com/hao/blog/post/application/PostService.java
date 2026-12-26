@@ -9,27 +9,39 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
 @Service
 public class PostService {
 
     private final PostRepository postRepository;
     private final PostCacheService postCacheService;
+    private final Clock clock;
 
     public PostService(
             PostRepository postRepository,
-            PostCacheService postCacheService
+            PostCacheService postCacheService,
+            Clock clock
     ) {
         this.postRepository = postRepository;
         this.postCacheService = postCacheService;
+        this.clock = clock;
     }
 
     @Transactional
-    public Post createPost(String title, String content, Long authorId) {
+    public Post createPost(
+            String title,
+            String content,
+            boolean published,
+            Long authorId
+    ) {
         Post post = new Post(
-                null,
                 title,
                 content,
-                authorId
+                authorId,
+                published ? now() : null
         );
 
         return postRepository.save(post);
@@ -40,6 +52,10 @@ public class PostService {
         return postCacheService.getPost(id);
     }
 
+    public PageResult<Post> findPublished(int page, int size) {
+        return postRepository.findPublished(page, size);
+    }
+
     public PageResult<Post> findAll(int page, int size) {
         return postRepository.findAll(page, size);
     }
@@ -47,11 +63,39 @@ public class PostService {
     @Transactional
     public Post updatePost(
             Long id,
-            String title,
-            String content,
+            PostChange change,
             Long callerId,
             UserRole callerRole
     ) {
+        Post existing = findChangeable(id, callerId, callerRole);
+
+        if (change.version() != null
+                && !change.version().equals(existing.version())) {
+            throw new PostConflictException();
+        }
+
+        Post updated = postRepository.update(
+                id,
+                change.title(),
+                change.content(),
+                publishedAt(existing, change.published())
+        ).orElseThrow(() -> new PostNotFoundException(id));
+
+        evictAfterCommit(id);
+
+        return updated;
+    }
+
+    @Transactional
+    public void deletePost(Long id, Long callerId, UserRole callerRole) {
+        findChangeable(id, callerId, callerRole);
+
+        postRepository.delete(id);
+
+        evictAfterCommit(id);
+    }
+
+    private Post findChangeable(Long id, Long callerId, UserRole callerRole) {
         Post existing = postRepository.findById(id)
                 .orElseThrow(() -> new PostNotFoundException(id));
 
@@ -59,12 +103,21 @@ public class PostService {
             throw new PostAccessDeniedException();
         }
 
-        Post updated = postRepository.update(id, title, content)
-                .orElseThrow(() -> new PostNotFoundException(id));
+        return existing;
+    }
 
-        evictAfterCommit(id);
+    /** Editing a published post keeps the date it was first published. */
+    private Instant publishedAt(Post existing, Boolean published) {
+        if (published == null || published == existing.isPublished()) {
+            return existing.publishedAt();
+        }
 
-        return updated;
+        return published ? now() : null;
+    }
+
+    /** As precise as PostgreSQL, so a saved time reads back the same. */
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
     /**

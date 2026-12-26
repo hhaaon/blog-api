@@ -15,13 +15,13 @@ public class PostCacheService {
         this.postRepository = postRepository;
     }
 
+    /** Drafts count as not found, so they are never cached or shown. */
     @Cacheable(cacheNames = "posts", key = "#id")
     public PostView getPost(Long id) {
-        Post post =
-                postRepository.findById(id)
-                        .orElseThrow(() -> new PostNotFoundException(id));
-
-        return toView(post);
+        return postRepository.findById(id)
+                .filter(Post::isPublished)
+                .map(this::toView)
+                .orElseThrow(() -> new PostNotFoundException(id));
     }
 
     @CacheEvict(cacheNames = "posts", key = "#id")
@@ -33,7 +33,10 @@ public class PostCacheService {
                 post.id(),
                 post.title(),
                 post.content(),
-                post.authorId()
+                post.authorId(),
+                post.publishedAt(),
+                post.updatedAt(),
+                post.version()
         );
     }
 }

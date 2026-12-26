@@ -1,7 +1,9 @@
 package com.hao.blog.post.persistence;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,6 +21,14 @@ public class PostEntity {
 
     @Column(name = "author_id", nullable = false)
     private Long authorId;
+
+    /** Null for a draft. */
+    @Column(name = "published_at")
+    private Instant publishedAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
     @Version
     private Long version;
@@ -52,6 +62,18 @@ public class PostEntity {
 
     public Long getAuthorId() {
         return authorId;
+    }
+
+    public Instant getPublishedAt() {
+        return publishedAt;
+    }
+
+    public void setPublishedAt(Instant publishedAt) {
+        this.publishedAt = publishedAt;
+    }
+
+    public Instant getUpdatedAt() {
+        return updatedAt;
     }
 
     public void update(String title, String content) {

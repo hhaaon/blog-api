@@ -114,6 +114,10 @@ public class SecurityConfig {
 
                         .requestMatchers(HttpMethod.POST, "/posts")
                         .hasRole("ADMIN")
+
+                        .requestMatchers("/admin/**")
+                        .hasRole("ADMIN")
+
                         .anyRequest()
                         .authenticated()
                 );

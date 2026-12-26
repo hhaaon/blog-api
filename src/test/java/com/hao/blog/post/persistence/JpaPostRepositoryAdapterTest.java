@@ -13,6 +13,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,6 +36,9 @@ class JpaPostRepositoryAdapterTest {
 
     @Autowired
     JdbcTemplate jdbcTemplate;
+
+    private static final Instant NOW =
+            Instant.parse("2026-01-02T03:04:05.123456Z");
 
     private Long authorId;
 
@@ -61,10 +65,10 @@ class JpaPostRepositoryAdapterTest {
     void save_persistsPostAndReturnsGeneratedId() {
         //Arrange
         Post post = new Post(
-                null,
                 "Learning JPA",
                 "Testing persistence with PostgreSQL",
-                authorId
+                authorId,
+                NOW
         );
 
         //Act
@@ -81,10 +85,10 @@ class JpaPostRepositoryAdapterTest {
     void findById_returnsPersistedPostAfterPersistenceIsCleared() {
         //Arrange
         Post post = new Post(
-                null,
                 "Finding a persisted post",
                 "Testing the real database read path",
-                authorId
+                authorId,
+                NOW
         );
 
         Post savedPost = repository.save(post);
@@ -113,22 +117,22 @@ class JpaPostRepositoryAdapterTest {
     }
 
     @Test
-    void findAll_returnsRequestedPageWithNewestPostsFirst() {
+    void findPublished_returnsRequestedPageWithNewestPostsFirst() {
         // Arrange
         Post post1 = repository.save(
-                new Post(null, "Post 1", "Content 1", authorId)
+                new Post("Post 1", "Content 1", authorId, NOW)
         );
         Post post2 = repository.save(
-                new Post(null, "Post 2", "Content 2", authorId)
+                new Post("Post 2", "Content 2", authorId, NOW)
         );
         Post post3 = repository.save(
-                new Post(null, "Post 3", "Content 3", authorId)
+                new Post("Post 3", "Content 3", authorId, NOW)
         );
         Post post4 = repository.save(
-                new Post(null, "Post 4", "Content 4", authorId)
+                new Post("Post 4", "Content 4", authorId, NOW)
         );
         Post post5 = repository.save(
-                new Post(null, "Post 5", "Content 5", authorId)
+                new Post("Post 5", "Content 5", authorId, NOW)
         );
 
         entityManager.flush();
@@ -136,7 +140,7 @@ class JpaPostRepositoryAdapterTest {
 
         // Act
         PageResult<Post> result =
-                repository.findAll(0, 2);
+                repository.findPublished(0, 2);
 
         // Assert
         assertThat(result.items()).hasSize(2);
@@ -153,4 +157,89 @@ class JpaPostRepositoryAdapterTest {
                 );
     }
 
+    @Test
+    void findPublished_leavesOutDraftsAndSortsByPublicationDate() {
+        Post older = save("Older", NOW.minusSeconds(60));
+        save("Draft", null);
+        Post newer = save("Newer", NOW);
+        Post oldest = save("Oldest", NOW.minusSeconds(120));
+
+        PageResult<Post> result = repository.findPublished(0, 10);
+
+        assertThat(result.items())
+                .extracting(Post::id)
+                .containsExactly(newer.id(), older.id(), oldest.id());
+        assertThat(result.totalElements()).isEqualTo(3);
+    }
+
+    @Test
+    void findAll_includesDraftsAndSortsByLastChange() {
+        Post first = save("First", NOW);
+        Post draft = save("Draft", null);
+
+        repository.update(first.id(), "First, edited", "Content", NOW);
+
+        assertThat(repository.findAll(0, 10).items())
+                .extracting(Post::title)
+                .containsExactly("First, edited", "Draft");
+        assertThat(draft.isPublished()).isFalse();
+    }
+
+    @Test
+    void update_returnsWhatTheDatabaseNowHolds() {
+        Post saved = save("Before", null);
+
+        Post updated = repository.update(saved.id(), "After", "Content", NOW)
+                .orElseThrow();
+
+        entityManager.clear();
+
+        assertThat(updated).isEqualTo(
+                repository.findById(saved.id()).orElseThrow()
+        );
+        assertThat(updated.version()).isEqualTo(saved.version() + 1);
+        assertThat(updated.updatedAt()).isAfter(saved.updatedAt());
+        assertThat(updated.publishedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void update_withoutADifference_changesNeitherVersionNorTime() {
+        Post saved = save("Same", NOW);
+
+        Post updated = repository.update(saved.id(), "Same", "Content", NOW)
+                .orElseThrow();
+
+        assertThat(updated).isEqualTo(saved);
+    }
+
+    @Test
+    void delete_removesThePostAndItsComments() {
+        Post saved = save("Title", NOW);
+
+        jdbcTemplate.update(
+                "INSERT INTO comments (content, post_id) VALUES ('Hi', ?)",
+                saved.id()
+        );
+
+        repository.delete(saved.id());
+        entityManager.flush();
+
+        assertThat(repository.findById(saved.id())).isEmpty();
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM comments WHERE post_id = ?",
+                Long.class,
+                saved.id()
+        )).isZero();
+    }
+
+    private Post save(String title, Instant publishedAt) {
+        Post saved = repository.save(
+                new Post(title, "Content", authorId, publishedAt)
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        return saved;
+    }
 }
