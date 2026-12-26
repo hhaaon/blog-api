@@ -1,5 +1,6 @@
 package com.hao.blog.user.security;
 
+import com.hao.blog.user.domain.User;
 import com.hao.blog.user.domain.UserRole;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -25,6 +26,15 @@ public class AuthenticatedUser implements UserDetails {
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role;
+    }
+
+    public static AuthenticatedUser of(User user) {
+        return new AuthenticatedUser(
+                user.id(),
+                user.email(),
+                user.passwordHash(),
+                user.role()
+        );
     }
 
     public Long id() {

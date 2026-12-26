@@ -37,12 +37,15 @@ public class JpaUserRepositoryAdapter implements UserRepository {
     @Override
     public Optional<User> findByEmail(String email) {
         return userJpaRepository.findByEmail(email)
-                .map(entity -> new User(
-                        entity.id(),
-                        entity.email(),
-                        entity.passwordHash(),
-                        entity.role()
-                ));
+                .map(this::toDomain);
+    }
+
+    @Override
+    public User updatePassword(Long id, String passwordHash) {
+        UserEntity entity = userJpaRepository.findById(id).orElseThrow();
+        entity.setPasswordHash(passwordHash);
+
+        return toDomain(userJpaRepository.save(entity));
     }
 
     private UserEntity toEntity(User user) {

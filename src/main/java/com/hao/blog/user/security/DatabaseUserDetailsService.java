@@ -32,11 +32,16 @@ public class DatabaseUserDetailsService implements UserDetailsService {
                                 )
                         );
 
-        return new AuthenticatedUser(
-                user.id(),
-                user.email(),
-                user.passwordHash(),
-                user.role()
-        );
+        return AuthenticatedUser.of(user);
+    }
+
+    /** False once the account has a new password or role, or is gone. */
+    public boolean isUpToDate(AuthenticatedUser user) {
+        return userRepository.findByEmail(user.getUsername())
+                .filter(current ->
+                        current.passwordHash().equals(user.getPassword())
+                                && current.role() == user.role()
+                )
+                .isPresent();
     }
 }
