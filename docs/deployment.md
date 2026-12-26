@@ -60,37 +60,16 @@ password**. If you ever forget your password, run the same statement again.
 
 ## 4. Write and publish
 
-Open `https://<your-api>.onrender.com` on a computer or phone. Write in
-Markdown, then choose **Publish**, or **Save draft** to finish it later.
-Published articles appear on the website at once.
+Open `https://<your-api>.onrender.com`. The [playbook](playbook.md) explains the
+editor and everything else after the setup.
 
-Images need an address on the web, for example in the website's `images` folder:
-
-```markdown
-![What the image shows](https://example.github.io/images/photo.png)
-```
-
-### From a file
-
-On Windows, an article can also be published from a Markdown file. Its first
-line is the title:
-
-```markdown
-# My title
-
-The first paragraph.
-```
-
-Drop the file on `Publish article.cmd`, or double-click that to choose one.
-Publishing the same file again replaces its article, including any changes made
-in the browser since.
-
-For another server, or to choose which article to replace (its number is at the
-end of its address on the website, such as `?id=3`):
+The publish scripts use the address of my own server. For another one:
 
 ```powershell
-.\scripts\publish.ps1 -Api https://<your-api>.onrender.com -Email you@example.com -File .\articles\my-article.md -Id 3
+.\scripts\publish.ps1 -Api https://<your-api>.onrender.com -Email you@example.com -File .\articles\my-article.md
 ```
+
+Add `-Id 3` to replace the article whose address on the website ends in `?id=3`.
 
 ## 5. Website
 
@@ -100,11 +79,7 @@ In `config.js` of the website, set:
 const API_URL = "https://<your-api>.onrender.com/posts";
 ```
 
-## Good to know
+## Try the image locally
 
-- A free server forgets sign-ins when it sleeps or restarts. The editor then
-  asks for your password and keeps your text.
-- Ten wrong passwords from one address block it for up to 15 minutes.
-- To try the image locally:
-  `docker build -t blog-api .` and then `docker run --memory 512m -p 8080:8080`
-  with the variables above.
+`docker build -t blog-api .` and then `docker run --memory 512m -p 8080:8080`
+with the variables above.
