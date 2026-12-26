@@ -5,6 +5,9 @@ import com.hao.blog.post.application.PostConflictException;
 import com.hao.blog.post.application.PostNotFoundException;
 import com.hao.blog.user.application.DuplicateEmailException;
 import com.hao.blog.user.application.InvalidCredentialsException;
+import com.hao.blog.user.application.RegistrationClosedException;
+import com.hao.blog.user.application.TooManyAttemptsException;
+import com.hao.blog.user.application.WrongPasswordException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -79,6 +82,44 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 "INVALID_CREDENTIALS",
                 exception.getMessage()
         );
+    }
+
+    @ExceptionHandler(WrongPasswordException.class)
+    ResponseEntity<ErrorResponse> handleWrongPassword(
+            WrongPasswordException exception
+    ) {
+        return error(
+                HttpStatus.BAD_REQUEST,
+                "WRONG_PASSWORD",
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(RegistrationClosedException.class)
+    ResponseEntity<ErrorResponse> handleRegistrationClosed(
+            RegistrationClosedException exception
+    ) {
+        return error(
+                HttpStatus.FORBIDDEN,
+                "REGISTRATION_CLOSED",
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(TooManyAttemptsException.class)
+    ResponseEntity<ErrorResponse> handleTooManyAttempts(
+            TooManyAttemptsException exception
+    ) {
+        return ResponseEntity
+                .status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(
+                        HttpHeaders.RETRY_AFTER,
+                        String.valueOf(exception.retryAfter().toSeconds() + 1)
+                )
+                .body(new ErrorResponse(
+                        "TOO_MANY_ATTEMPTS",
+                        exception.getMessage()
+                ));
     }
 
     @ExceptionHandler(Exception.class)
