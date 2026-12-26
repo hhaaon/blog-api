@@ -31,26 +31,49 @@ visitor waits while it starts: about 100 seconds in a local test limited to
 3. When it is live, open `https://<your-api>.onrender.com/posts`. An empty
    blog answers with `"items":[]`.
 
+From then on, every change on `main` goes live by itself.
+
 Flyway creates the tables on the first start. Migration V5 deletes all posts,
 so do not point this at a database that is still on V4 or earlier.
 
-## 3. Your admin account
+## 3. Your account
 
-Only an admin can publish. In PowerShell:
-
-```powershell
-.\scripts\publish.ps1 -Api https://<your-api>.onrender.com -Email you@example.com -Register
-```
-
-Then make that account an admin in Neon's **SQL Editor**:
+Only an admin can publish, and `render.yaml` keeps visitors from registering.
+Create your account in Neon's **SQL Editor**, with your email in lower case and
+a temporary password:
 
 ```sql
-UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+INSERT INTO users (email, password_hash, role)
+VALUES (
+    'you@example.com',
+    '{bcrypt}' || crypt('temporary password', gen_salt('bf', 10)),
+    'ADMIN'
+)
+ON CONFLICT (email) DO UPDATE
+SET password_hash = EXCLUDED.password_hash, role = EXCLUDED.role;
 ```
 
-## 4. Publish
+Then sign in at `https://<your-api>.onrender.com` and choose **Change
+password**. If you ever forget your password, run the same statement again.
 
-Write the article in Markdown, saved as UTF-8. The first line is the title:
+## 4. Write and publish
+
+Open `https://<your-api>.onrender.com` on a computer or phone. Write in
+Markdown, then choose **Publish**, or **Save draft** to finish it later.
+Published articles appear on the website at once.
+
+Images need an address on the web, for example in the website's `images` folder:
+
+```markdown
+![What the image shows](https://example.github.io/images/photo.png)
+```
+
+### From a file
+
+On Windows, an article can also be published from a Markdown file. Its first
+line is the title:
 
 ```markdown
 # My title
@@ -58,17 +81,15 @@ Write the article in Markdown, saved as UTF-8. The first line is the title:
 The first paragraph.
 ```
 
-Publish it. Without `-Api`, the script uses the address set at its top.
+Drop the file on `Publish article.cmd`, or double-click that to choose one.
+Publishing the same file again replaces its article, including any changes made
+in the browser since.
+
+For another server, or to choose which article to replace (its number is at the
+end of its address on the website, such as `?id=3`):
 
 ```powershell
-.\scripts\publish.ps1 -Email you@example.com -File .\articles\my-article.md
-```
-
-To correct a published post, edit the file and add the post's number, which is
-at the end of its address on the website (`?id=3`):
-
-```powershell
-.\scripts\publish.ps1 -Email you@example.com -File .\articles\my-article.md -Id 3
+.\scripts\publish.ps1 -Api https://<your-api>.onrender.com -Email you@example.com -File .\articles\my-article.md -Id 3
 ```
 
 ## 5. Website
@@ -81,8 +102,9 @@ const API_URL = "https://<your-api>.onrender.com/posts";
 
 ## Good to know
 
-- Anyone can register, but new accounts cannot publish. Registration has no
-  rate limit yet.
+- A free server forgets sign-ins when it sleeps or restarts. The editor then
+  asks for your password and keeps your text.
+- Ten wrong passwords from one address block it for up to 15 minutes.
 - To try the image locally:
   `docker build -t blog-api .` and then `docker run --memory 512m -p 8080:8080`
   with the variables above.
