@@ -5,6 +5,7 @@ import com.hao.blog.post.domain.Post;
 import com.hao.blog.post.domain.PostRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -22,7 +23,10 @@ public class InMemoryPostRepository implements PostRepository {
                 id,
                 post.title(),
                 post.content(),
-                post.authorId()
+                post.authorId(),
+                post.publishedAt(),
+                null,
+                null
         );
 
         posts.put(
@@ -39,12 +43,27 @@ public class InMemoryPostRepository implements PostRepository {
     }
 
     @Override
+    public PageResult<Post> findPublished(int page, int size) {
+        return null;
+    }
+
+    @Override
     public PageResult<Post> findAll(int page, int size) {
         return null;
     }
 
     @Override
-    public Optional<Post> update(Long id, String title, String content) {
+    public Optional<Post> update(
+            Long id,
+            String title,
+            String content,
+            Instant publishedAt
+    ) {
         return Optional.empty();
+    }
+
+    @Override
+    public void delete(Long id) {
+        posts.remove(id);
     }
 }

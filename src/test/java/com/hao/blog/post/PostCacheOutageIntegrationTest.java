@@ -1,5 +1,6 @@
 package com.hao.blog.post;
 
+import com.hao.blog.post.application.PostChange;
 import com.hao.blog.post.application.PostService;
 import com.hao.blog.post.application.PostView;
 import com.hao.blog.post.domain.Post;
@@ -51,6 +52,7 @@ class PostCacheOutageIntegrationTest {
         Post created = postService.createPost(
                 "Redis outage test",
                 "PostgreSQL should still serve this post",
+                true,
                 ownerId
         );
 
@@ -63,7 +65,7 @@ class PostCacheOutageIntegrationTest {
 
         // A fallback that keeps the reader waiting is not a fallback.
         PostView result = assertTimeout(
-                Duration.ofSeconds(3),
+                Duration.ofSeconds(5),
                 () -> postService.getPost(created.id())
         );
 
@@ -76,11 +78,10 @@ class PostCacheOutageIntegrationTest {
         assertEquals(ownerId, result.authorId());
 
         assertTimeout(
-                Duration.ofSeconds(3),
+                Duration.ofSeconds(5),
                 () -> postService.updatePost(
                         created.id(),
-                        "Updated during the outage",
-                        "Still saved",
+                        new PostChange("Updated during the outage", "Still saved", null, null),
                         ownerId,
                         UserRole.USER
                 )

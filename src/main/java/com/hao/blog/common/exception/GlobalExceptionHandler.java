@@ -1,9 +1,11 @@
 package com.hao.blog.common.exception;
 
 import com.hao.blog.post.application.PostAccessDeniedException;
+import com.hao.blog.post.application.PostConflictException;
 import com.hao.blog.post.application.PostNotFoundException;
 import com.hao.blog.user.application.DuplicateEmailException;
 import com.hao.blog.user.application.InvalidCredentialsException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -41,6 +43,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 HttpStatus.FORBIDDEN,
                 "POST_ACCESS_DENIED",
                 "Post access denied"
+        );
+    }
+
+    /** The second type covers two changes saved at the same moment. */
+    @ExceptionHandler({
+            PostConflictException.class,
+            OptimisticLockingFailureException.class
+    })
+    ResponseEntity<ErrorResponse> handlePostConflict() {
+        return error(
+                HttpStatus.CONFLICT,
+                "POST_CONFLICT",
+                "The post was changed after you opened it"
         );
     }
 

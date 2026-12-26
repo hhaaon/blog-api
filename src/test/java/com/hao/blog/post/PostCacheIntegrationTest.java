@@ -1,5 +1,6 @@
 package com.hao.blog.post;
 
+import com.hao.blog.post.application.PostChange;
 import com.hao.blog.post.application.PostService;
 import com.hao.blog.post.application.PostView;
 import com.hao.blog.post.domain.Post;
@@ -57,6 +58,7 @@ class PostCacheIntegrationTest {
         Post created = postService.createPost(
                 "Original title",
                 "Original content",
+                true,
                 ownerId
         );
 
@@ -145,6 +147,7 @@ class PostCacheIntegrationTest {
         Post created = postService.createPost(
                 "Original title",
                 "Original content",
+                true,
                 ownerId
         );
 
@@ -171,8 +174,7 @@ class PostCacheIntegrationTest {
          */
         postService.updatePost(
                 postId,
-                "Updated title",
-                "Updated content",
+                new PostChange("Updated title", "Updated content", null, null),
                 ownerId,
                 UserRole.USER
         );
@@ -222,6 +224,7 @@ class PostCacheIntegrationTest {
         Long postId = postService.createPost(
                 "Version 0",
                 "Content",
+                true,
                 ownerId
         ).id();
 
@@ -230,8 +233,7 @@ class PostCacheIntegrationTest {
 
             postService.updatePost(
                     postId,
-                    "Version " + version,
-                    "Content",
+                    new PostChange("Version " + version, "Content", null, null),
                     ownerId,
                     UserRole.USER
             );
