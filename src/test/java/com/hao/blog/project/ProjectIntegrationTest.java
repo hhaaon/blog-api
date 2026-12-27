@@ -21,6 +21,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.hamcrest.Matchers.is;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -39,11 +40,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(PostgresTestConfiguration.class)
 class ProjectIntegrationTest {
 
-    private static final AuthenticatedUser ADMIN =
-            new AuthenticatedUser(1L, "admin@example.com", "unused", UserRole.ADMIN);
-    private static final AuthenticatedUser READER =
-            new AuthenticatedUser(2L, "reader@example.com", "unused", UserRole.USER);
-
     @Autowired
     private MockMvc mockMvc;
 
@@ -53,15 +49,14 @@ class ProjectIntegrationTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    private AuthenticatedUser admin;
+    private AuthenticatedUser reader;
+
     @BeforeEach
     void startWithTwoAccountsAndNoProjects() {
         jdbcTemplate.update("DELETE FROM projects");
-        jdbcTemplate.update("""
-                INSERT INTO users (id, email, password_hash, role)
-                VALUES (1, 'admin@example.com', 'unused', 'ADMIN'),
-                       (2, 'reader@example.com', 'unused', 'USER')
-                ON CONFLICT DO NOTHING
-                """);
+        admin = insertUser(UserRole.ADMIN);
+        reader = insertUser(UserRole.USER);
     }
 
     @Test
@@ -73,7 +68,7 @@ class ProjectIntegrationTest {
                 """).get("id").asInt();
 
         assertPublicNames();
-        mockMvc.perform(get("/admin/projects").with(user(ADMIN)))
+        mockMvc.perform(get("/admin/projects").with(user(admin)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].name").value("App"))
                 .andExpect(jsonPath("$.items[0].publishedAt").isEmpty());
@@ -182,7 +177,7 @@ class ProjectIntegrationTest {
 
         mockMvc.perform(get("/admin/projects"))
                 .andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/admin/projects").with(user(READER)))
+        mockMvc.perform(get("/admin/projects").with(user(reader)))
                 .andExpect(status().isForbidden());
 
         for (MockHttpServletRequestBuilder request : new MockHttpServletRequestBuilder[]{
@@ -192,7 +187,7 @@ class ProjectIntegrationTest {
                 put("/admin/projects/order")}) {
 
             mockMvc.perform(request
-                            .with(user(READER))
+                            .with(user(reader))
                             .with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body))
@@ -281,9 +276,26 @@ class ProjectIntegrationTest {
             String body
     ) {
         return request
-                .with(user(ADMIN))
+                .with(user(admin))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body);
+    }
+
+    private AuthenticatedUser insertUser(UserRole role) {
+        String email = UUID.randomUUID() + "@example.com";
+
+        Long id = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO users (email, password_hash, role)
+                VALUES (?, 'unused', ?)
+                RETURNING id
+                """,
+                Long.class,
+                email,
+                role.name()
+        );
+
+        return new AuthenticatedUser(id, email, "unused", role);
     }
 }
