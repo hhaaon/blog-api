@@ -17,7 +17,7 @@ The project started as a simple Blog API and was progressively extended to pract
 - structured production logging
 - unit, MVC, and integration testing with real infrastructure
 
-It runs the writing section of [my website](https://hhaaon.github.io/personal-website/blog.html), and it comes with an editor for writing and publishing the articles in the browser:
+It runs the writing section and the project list of [my website](https://hhaaon.github.io/personal-website/), and it comes with an editor for writing and publishing both in the browser:
 
 ![The editor with an article open: its title, its Markdown text, and buttons to preview, save, unpublish and delete it](docs/editor.png)
 
@@ -168,6 +168,12 @@ PostgreSQL is the source of truth. Redis is an optimization.
 | `POST /posts` | ADMIN | publish a post or save a draft |
 | `PUT /posts/{id}` | owner or ADMIN | change, publish or unpublish a post |
 | `DELETE /posts/{id}` | owner or ADMIN | delete a post |
+| `GET /projects` | everyone | list published projects in the author's order |
+| `GET /admin/projects` | ADMIN | list all projects, drafts included |
+| `POST /projects` | ADMIN | publish a project or save a draft |
+| `PUT /projects/{id}` | ADMIN | change, publish or unpublish a project |
+| `DELETE /projects/{id}` | ADMIN | delete a project |
+| `PUT /admin/projects/order` | ADMIN | change the order |
 | `GET /auth/csrf` | everyone | get the token that `POST`, `PUT` and `DELETE` need |
 | `POST /auth/register` | everyone, unless closed | create an account |
 | `POST /auth/login` | everyone | sign in |
@@ -323,6 +329,29 @@ Follows the same authorization policy as an update.
 
 ---
 
+### Projects
+
+```http
+POST /projects
+PUT /projects/{id}
+```
+
+```json
+{
+  "name": "URL Shortener",
+  "summary": "Redirects survive a Redis outage.",
+  "technologies": "Java 21, PostgreSQL, Redis",
+  "codeUrl": "https://github.com/hhaaon/URL-Shortener",
+  "article": "## Why I built it"
+}
+```
+
+Only `name` and `summary` are required. The other texts are `status`, `imageUrl`, `imageDescription` and `articleUrl`, a page to link to when there is no `article`. `published` and `version` work as they do for posts.
+
+`PUT /admin/projects/order` takes the ids of all projects in their new order, such as `{"ids": [3, 1, 2]}`. If a project was added or deleted in the meantime, the answer is `409`. Moving a project does not change its version, so it never gets in the way of an edit.
+
+---
+
 ### Errors
 
 Errors have a code for programs and a message for people:
@@ -342,8 +371,8 @@ Invalid input names each field:
 | 400 | `VALIDATION_FAILED`, `WRONG_PASSWORD`, `BAD_REQUEST` |
 | 401 | `NOT_SIGNED_IN`, `INVALID_CREDENTIALS` |
 | 403 | `ACCESS_DENIED`, `POST_ACCESS_DENIED`, `INVALID_CSRF_TOKEN`, `REGISTRATION_CLOSED` |
-| 404 | `POST_NOT_FOUND`, `NOT_FOUND` |
-| 409 | `POST_CONFLICT`, `DUPLICATE_EMAIL` |
+| 404 | `POST_NOT_FOUND`, `PROJECT_NOT_FOUND`, `NOT_FOUND` |
+| 409 | `POST_CONFLICT`, `PROJECT_CONFLICT`, `DUPLICATE_EMAIL` |
 | 429 | `TOO_MANY_ATTEMPTS`, with a `Retry-After` header |
 | 500 | `INTERNAL_ERROR` |
 
@@ -354,6 +383,7 @@ Invalid input names each field:
 The API serves an editor at its own address, `/`. Because the page and the API share one origin, the session cookie and the CSRF token work without cross-site cookies.
 
 - drafts and published posts in one list
+- the projects on the website, their order, and an article for each
 - a preview that renders Markdown the way the website does
 - text that is not saved yet survives a closed tab and an expired session
 - a warning before replacing a post that was changed on another device
@@ -528,6 +558,7 @@ Current migrations cover areas including:
 - users
 - post ownership
 - drafts and publication dates
+- projects
 
 ---
 
@@ -910,7 +941,7 @@ These tests verify runtime failure policy rather than only successful startup.
 The latest verified full local run:
 
 ```text
-Tests run: 132
+Tests run: 143
 Failures: 0
 Errors: 0
 Skipped: 0
@@ -965,7 +996,7 @@ Flyway owns schema evolution.
 
 Migration scripts are applied in version order when the application starts against the configured database.
 
-The project currently contains six migrations.
+The project currently contains eight migrations.
 
 Do not manually modify an already-applied migration in a real environment. Add a new migration for subsequent schema changes.
 

@@ -8,8 +8,50 @@ const KEEP_AWAKE_MS = 10 * 60 * 1000;
 const $ = (id) => document.getElementById(id);
 const formatDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "long" });
 
-let articles = [];
-let current = null; // The article as last saved, or null for a new one.
+// What can be written here. "fields" maps the id of each field on the page to
+// its name in the API.
+const KINDS = {
+    articles: {
+        tab: "show-articles",
+        noun: "article",
+        path: "posts",
+        items: [],
+        fields: { title: "title", content: "content" },
+        required: ["title", "content"],
+        requiredMessage: "Write a title and some text first.",
+        titlePlaceholder: "Title",
+        contentPlaceholder: "Write in Markdown…",
+        pageOf: ({ id }) => `blog-post.html?id=${id}`,
+    },
+    projects: {
+        tab: "show-projects",
+        noun: "project",
+        path: "projects",
+        items: [],
+        fields: {
+            title: "name",
+            "project-summary": "summary",
+            "project-technologies": "technologies",
+            "project-code": "codeUrl",
+            "project-image": "imageUrl",
+            "project-image-description": "imageDescription",
+            "project-status": "status",
+            "project-article-url": "articleUrl",
+            content: "article",
+        },
+        required: ["title", "project-summary"],
+        requiredMessage: "Write a name and a summary first.",
+        titlePlaceholder: "Project name",
+        contentPlaceholder: "Optional. Write in Markdown: why you built it, how it works, what you learned…",
+        pageOf: ({ id, article }) => (article.trim() ? `project.html?id=${id}` : "index.html#work"),
+    },
+};
+
+const LINKS = ["project-code", "project-image", "project-article-url"];
+const OPTIONS = ["project-image", "project-image-description", "project-status", "project-article-url"];
+
+let kind = KINDS.articles;
+let current = null; // The article or project as last saved, or null for a new one.
 let lastTyped = 0;
 
 
@@ -192,74 +234,148 @@ async function submitForm(form, message, action) {
 }
 
 
-// ---------- The list of articles ----------
+// ---------- The lists of articles and projects ----------
 
-async function loadArticles() {
-    const loaded = [];
+async function loadItems() {
+    const articles = [];
     let page = 0;
     let totalPages;
 
     do {
         const result = await request("GET", `admin/posts?size=100&page=${page}`);
-        loaded.push(...result.items);
+        articles.push(...result.items);
         totalPages = result.totalPages;
         page += 1;
     } while (page < totalPages);
 
-    articles = loaded;
+    KINDS.articles.items = articles;
+    KINDS.projects.items = (await request("GET", "admin/projects")).items;
 }
 
-function showArticles() {
-    $("articles").replaceChildren(...articles.map((article) => {
+function showItems() {
+    const { items, noun } = kind;
+
+    for (const each of Object.values(KINDS)) {
+        $(each.tab).setAttribute("aria-pressed", each === kind);
+    }
+
+    $("new-item").textContent = `New ${noun}`;
+    $("order-hint").hidden = kind !== KINDS.projects || items.length < 2;
+
+    $("items").replaceChildren(...items.map((item, index) => {
         const button = document.createElement("button");
         const details = document.createElement("span");
-        const item = document.createElement("li");
+        const row = document.createElement("li");
 
         button.type = "button";
-        button.textContent = article.title;
-        if (article.id === current?.id) button.setAttribute("aria-current", "true");
+        button.className = "open";
+        button.textContent = nameOf(item);
+        if (item.id === current?.id) button.setAttribute("aria-current", "true");
         button.addEventListener("click", () => {
-            if (mayDiscard()) open(article);
+            if (mayDiscard()) open(item);
         });
 
-        details.textContent = stateOf(article);
+        details.textContent = stateOf(item);
         button.append(details);
-        item.append(button);
+        row.append(button);
 
-        return item;
+        if (kind === KINDS.projects) {
+            if (index > 0) row.append(moveButton(item, "up"));
+            if (index < items.length - 1) row.append(moveButton(item, "down"));
+        }
+
+        return row;
     }));
 }
 
-function stateOf(article) {
-    return article.publishedAt
-        ? `Published ${formatDate.format(new Date(article.publishedAt))}`
+function nameOf(item) {
+    return item[kind.fields.title];
+}
+
+function stateOf(item) {
+    return item.publishedAt
+        ? `Published ${formatDate.format(new Date(item.publishedAt))}`
         : "Draft";
+}
+
+function moveButton(project, direction) {
+    const button = document.createElement("button");
+
+    button.type = "button";
+    button.className = "move";
+    button.id = `move-${direction}-${project.id}`;
+    button.textContent = direction === "up" ? "↑" : "↓";
+    button.setAttribute("aria-label", `Move ${project.name} ${direction}`);
+    button.addEventListener("click", () => move(project, direction));
+
+    return button;
+}
+
+async function move(project, direction) {
+    await run("Moving…", async () => {
+        const items = [...KINDS.projects.items];
+        const from = items.findIndex(({ id }) => id === project.id);
+
+        items.splice(from, 1);
+        items.splice(direction === "up" ? from - 1 : from + 1, 0, project);
+
+        try {
+            await request("PUT", "admin/projects/order", {
+                ids: items.map(({ id }) => id),
+            });
+        } catch (error) {
+            if (error.status !== 409) throw error;
+
+            await loadItems();
+            showItems();
+            throw new ApiError("The list was changed on another device. Here is the new one.");
+        }
+
+        KINDS.projects.items = items;
+        showItems();
+        showStatus("Moved.");
+    });
+
+    // The list was drawn anew, so give the keyboard its place back.
+    const other = direction === "up" ? "down" : "up";
+    ($(`move-${direction}-${project.id}`) ?? $(`move-${other}-${project.id}`))?.focus();
 }
 
 
 // ---------- Writing ----------
 
-function open(article) {
-    current = article;
-    fill(article?.title ?? "", article?.content ?? "");
+function open(item) {
+    current = item;
+    fill(textsOf(item));
     localStorage.removeItem(UNSAVED_KEY);
     showStatus("");
-    showArticles();
+    showItems();
 }
 
-function fill(title, content) {
-    $("title").value = title;
-    $("content").value = content;
+// The texts of a saved article or project, by the id of their field.
+function textsOf(item) {
+    return Object.fromEntries(Object.entries(kind.fields)
+        // A text field turns every line ending into \n.
+        .map(([field, name]) => [field, (item?.[name] ?? "").replace(/\r\n?/g, "\n")]));
+}
+
+function fill(texts) {
+    for (const field of Object.keys(kind.fields)) $(field).value = texts[field] ?? "";
+
+    const isProject = kind === KINDS.projects;
+
+    $("project-fields").hidden = !isProject;
+    $("project-options").open = isProject && OPTIONS.some((field) => $(field).value);
+    $("title").placeholder = kind.titlePlaceholder;
+    $("content").placeholder = kind.contentPlaceholder;
+
     showPreview(false);
     showState();
 }
 
 function hasUnsavedText() {
-    // The text field turns every line ending into \n.
-    const savedContent = (current?.content ?? "").replace(/\r\n?/g, "\n");
-
-    return $("title").value !== (current?.title ?? "")
-        || $("content").value !== savedContent;
+    return Object.entries(textsOf(current))
+        .some(([field, text]) => $(field).value !== text);
 }
 
 function mayDiscard() {
@@ -275,7 +391,7 @@ function showState() {
     $("unpublish").hidden = !published;
     $("delete").hidden = !current;
 
-    const state = current ? stateOf(current) : "New article";
+    const state = current ? stateOf(current) : `New ${kind.noun}`;
     $("state").textContent = hasUnsavedText() ? `${state}, not saved` : state;
 }
 
@@ -290,11 +406,13 @@ function onInput() {
     showState();
 
     if (hasUnsavedText()) {
+        const texts = Object.keys(kind.fields).map((field) => [field, $(field).value]);
+
         localStorage.setItem(UNSAVED_KEY, JSON.stringify({
+            isProject: kind === KINDS.projects,
             id: current?.id,
             version: current?.version,
-            title: $("title").value,
-            content: $("content").value,
+            ...Object.fromEntries(texts),
         }));
     } else {
         localStorage.removeItem(UNSAVED_KEY);
@@ -309,12 +427,14 @@ function restoreUnsavedText() {
         return;
     }
 
-    const article = articles.find(({ id }) => id === unsaved.id);
+    if (unsaved.isProject) kind = KINDS.projects;
 
-    // The old version makes the API notice if the article has changed since.
-    current = article ? { ...article, version: unsaved.version } : null;
-    fill(unsaved.title, unsaved.content);
-    showArticles();
+    const item = kind.items.find(({ id }) => id === unsaved.id);
+
+    // The old version makes the API notice if someone has changed it since.
+    current = item ? { ...item, version: unsaved.version } : null;
+    fill(unsaved);
+    showItems();
     showStatus("Your unsaved text is back.");
 }
 
@@ -334,55 +454,86 @@ function splitTitle(text) {
     return match && { title: match[1].trim(), content: match[2].trim() };
 }
 
-function save(published, doneMessage) {
+// Tidies the fields before they are saved.
+function tidyFields() {
     if (!$("title").value.trim()) {
         const parts = splitTitle($("content").value);
-        if (parts) fill(parts.title, parts.content);
+        if (parts) {
+            $("title").value = parts.title;
+            $("content").value = parts.content;
+        }
     }
 
-    const title = $("title").value.replace(/\s+/g, " ").trim();
-    const content = $("content").value;
+    for (const field of Object.keys(kind.fields)) {
+        if (field === "content") continue;
 
-    if (!title || !content.trim()) {
-        showStatus("Write a title and some text first.", true);
+        const text = $(field).value.trim();
+        $(field).value = field === "project-summary" ? text : text.replace(/\s+/g, " ");
+    }
+
+    // People copy "github.com/me/app" as often as the full address.
+    for (const field of LINKS) {
+        const link = $(field).value;
+        if (kind.fields[field] && link && !link.includes(":")) $(field).value = `https://${link}`;
+    }
+}
+
+function save(published, doneMessage) {
+    tidyFields();
+
+    if (kind.required.some((field) => !$(field).value.trim())) {
+        showStatus(kind.requiredMessage, true);
         return;
     }
 
-    $("title").value = title;
+    const texts = Object.entries(kind.fields).map(([field, name]) => [name, $(field).value]);
 
     run("Saving…", async () => {
-        const saved = await send({ title, content, published });
+        const saved = await send({ ...Object.fromEntries(texts), published });
         if (!saved) return;
 
         // The text may have changed while saving, and is then still unsaved.
         current = saved;
         onInput();
-        articles = [saved, ...articles.filter(({ id }) => id !== saved.id)];
-        showArticles();
+        keepInList(saved);
+        showItems();
 
         showStatus(doneMessage);
         if (saved.publishedAt) $("status").append(" ", linkTo(saved));
     });
 }
 
-async function send(article) {
-    if (!current) return request("POST", "posts", article);
+// The API lists articles by their last change, and projects in a fixed order.
+function keepInList(saved) {
+    const index = kind.items.findIndex(({ id }) => id === saved.id);
 
-    const path = `posts/${current.id}`;
+    if (kind === KINDS.articles) {
+        kind.items = [saved, ...kind.items.filter(({ id }) => id !== saved.id)];
+    } else if (index === -1) {
+        kind.items.push(saved);
+    } else {
+        kind.items[index] = saved;
+    }
+}
+
+async function send(item) {
+    if (!current) return request("POST", kind.path, item);
+
+    const path = `${kind.path}/${current.id}`;
 
     try {
-        return await request("PUT", path, { ...article, version: current.version });
+        return await request("PUT", path, { ...item, version: current.version });
     } catch (error) {
         if (error.status === 404) {
             current = null;
             showState();
-            throw new ApiError("This article was deleted. Save again to create it anew.");
+            throw new ApiError(`This ${kind.noun} was deleted. Save again to create it anew.`);
         }
 
         if (error.status !== 409) throw error;
 
-        if (confirm("This article was changed on another device. Replace it with your text?")) {
-            return request("PUT", path, article);
+        if (confirm(`This ${kind.noun} was changed on another device. Replace it with your text?`)) {
+            return request("PUT", path, item);
         }
 
         showStatus("Not saved. Your text is still here.", true);
@@ -390,9 +541,9 @@ async function send(article) {
     }
 }
 
-function linkTo(article) {
+function linkTo(item) {
     const link = document.createElement("a");
-    link.href = `${WEBSITE}blog-post.html?id=${article.id}`;
+    link.href = WEBSITE + kind.pageOf(item);
     link.target = "_blank";
     link.textContent = "See it on the website";
     return link;
@@ -414,8 +565,9 @@ function showPreview(visible) {
     $("preview").replaceChildren(text);
 }
 
-for (const field of [$("title"), $("content")]) {
-    field.addEventListener("input", () => {
+// The fields of a project include those of an article.
+for (const field of Object.keys(KINDS.projects.fields)) {
+    $(field).addEventListener("input", () => {
         showStatus("");
         onInput();
     });
@@ -426,7 +578,7 @@ $("title").addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
 
     event.preventDefault();
-    $("content").focus();
+    $(kind.required[1]).focus();
 });
 
 document.addEventListener("keydown", (event) => {
@@ -444,19 +596,28 @@ $("save-changes").addEventListener("click", () => save(true, "Changes saved."));
 $("unpublish").addEventListener("click", () => save(false, "Unpublished. It is a draft again."));
 
 $("delete").addEventListener("click", () => {
-    if (!confirm(`Delete "${current.title}"? This cannot be undone.`)) return;
+    if (!confirm(`Delete "${nameOf(current)}"? This cannot be undone.`)) return;
 
     run("Deleting…", async () => {
         const { id } = current;
-        await request("DELETE", `posts/${id}`);
+        await request("DELETE", `${kind.path}/${id}`);
 
-        articles = articles.filter((article) => article.id !== id);
+        kind.items = kind.items.filter((item) => item.id !== id);
         open(null);
         showStatus("Deleted.");
     });
 });
 
-$("new-article").addEventListener("click", () => {
+for (const each of Object.values(KINDS)) {
+    $(each.tab).addEventListener("click", () => {
+        if (kind === each || !mayDiscard()) return;
+
+        kind = each;
+        open(null);
+    });
+}
+
+$("new-item").addEventListener("click", () => {
     if (!mayDiscard()) return;
 
     open(null);
@@ -474,8 +635,12 @@ $("file").addEventListener("change", async () => {
 
     if ($("content").value.trim() && !confirm("Replace the text in the editor?")) return;
 
-    const parts = splitTitle(text);
-    fill(parts?.title ?? $("title").value, parts?.content ?? text);
+    // A project keeps its name: the first line is the title of its article.
+    const parts = kind === KINDS.projects && $("title").value.trim() ? null : splitTitle(text);
+
+    if (parts) $("title").value = parts.title;
+    $("content").value = parts?.content ?? text;
+    showPreview(false);
     onInput();
 });
 
@@ -485,7 +650,7 @@ setInterval(() => {
     if (Date.now() - lastTyped < KEEP_AWAKE_MS) fetch("auth/me").catch(() => {});
 }, KEEP_AWAKE_MS);
 
-run("Loading your articles…", async () => {
-    await loadArticles();
+run("Loading your articles and projects…", async () => {
+    await loadItems();
     restoreUnsavedText();
 });

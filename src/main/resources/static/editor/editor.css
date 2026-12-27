@@ -25,6 +25,11 @@
     display: none !important;
 }
 
+/* The keyboard must not lead to a field behind the save bar. */
+html {
+    scroll-padding-bottom: 90px;
+}
+
 body {
     display: flex;
     flex-direction: column;
@@ -149,21 +154,66 @@ nav {
     border-right: 1px solid var(--rule);
 }
 
+.tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-bottom: 16px;
+    padding: 4px;
+    border-radius: 8px;
+    background: var(--soft);
+}
+
+.tabs button {
+    justify-content: center;
+    border-color: transparent;
+}
+
+.tabs [aria-pressed="true"] {
+    border-color: var(--rule);
+    background: var(--page);
+}
+
 nav ul {
     margin-top: 16px;
     padding: 0;
     list-style: none;
 }
 
-nav li button {
+nav li {
+    display: flex;
+    align-items: center;
+}
+
+nav .open {
     display: block;
-    width: 100%;
+    flex: 1;
     padding: 10px 12px;
     border-color: transparent;
     font-weight: 500;
     line-height: 1.35;
     text-align: left;
     overflow-wrap: break-word;
+}
+
+/* The arrows that change the order of the projects */
+nav .move {
+    justify-content: center;
+    width: 44px;
+    flex: none;
+    padding: 0;
+    border-color: transparent;
+    color: var(--muted);
+}
+
+nav .move:hover {
+    color: inherit;
+}
+
+#order-hint {
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 0.875rem;
 }
 
 nav li span {
@@ -203,6 +253,37 @@ nav [aria-current] {
     line-height: 1.2;
     resize: none;
     field-sizing: content; /* Grows with a long title */
+}
+
+#project-fields label {
+    display: block;
+    margin: 12px 0 4px;
+    font-weight: 600;
+}
+
+#project-fields input,
+#project-fields textarea {
+    min-height: 44px;
+    padding: 9px 12px;
+}
+
+#project-summary {
+    display: block;
+    resize: vertical;
+    field-sizing: content;
+}
+
+#project-fields summary {
+    margin-top: 16px;
+    padding-block: 9px;
+    color: var(--accent);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#project-fields h2 {
+    margin-top: 16px;
+    font-size: 1.25rem;
 }
 
 .tools {

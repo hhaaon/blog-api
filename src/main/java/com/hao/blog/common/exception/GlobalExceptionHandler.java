@@ -3,6 +3,8 @@ package com.hao.blog.common.exception;
 import com.hao.blog.post.application.PostAccessDeniedException;
 import com.hao.blog.post.application.PostConflictException;
 import com.hao.blog.post.application.PostNotFoundException;
+import com.hao.blog.project.application.ProjectConflictException;
+import com.hao.blog.project.application.ProjectNotFoundException;
 import com.hao.blog.user.application.DuplicateEmailException;
 import com.hao.blog.user.application.InvalidCredentialsException;
 import com.hao.blog.user.application.RegistrationClosedException;
@@ -59,6 +61,28 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 HttpStatus.CONFLICT,
                 "POST_CONFLICT",
                 "The post was changed after you opened it"
+        );
+    }
+
+    @ExceptionHandler(ProjectNotFoundException.class)
+    ResponseEntity<ErrorResponse> handleProjectNotFound(
+            ProjectNotFoundException exception
+    ) {
+        return error(
+                HttpStatus.NOT_FOUND,
+                "PROJECT_NOT_FOUND",
+                exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(ProjectConflictException.class)
+    ResponseEntity<ErrorResponse> handleProjectConflict(
+            ProjectConflictException exception
+    ) {
+        return error(
+                HttpStatus.CONFLICT,
+                "PROJECT_CONFLICT",
+                exception.getMessage()
         );
     }
 

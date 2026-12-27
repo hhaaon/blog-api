@@ -24,17 +24,52 @@
     </header>
 
     <main>
-        <nav aria-label="Articles">
-            <button type="button" id="new-article">New article</button>
+        <nav aria-label="Articles and projects">
+            <div class="tabs">
+                <button type="button" id="show-articles" aria-pressed="true">Articles</button>
+                <button type="button" id="show-projects" aria-pressed="false">Projects</button>
+            </div>
+
+            <button type="button" id="new-item">New article</button>
             <!-- Filled in by editor.js -->
-            <ul id="articles"></ul>
+            <ul id="items"></ul>
+            <p id="order-hint" hidden>The website shows them in this order. The first one is shown large if it has a picture.</p>
         </nav>
 
-        <section class="editor" aria-label="Article">
+        <section class="editor" aria-label="Editor">
             <p id="state"></p>
 
             <label class="visually-hidden" for="title">Title</label>
             <textarea id="title" rows="1" placeholder="Title"></textarea>
+
+            <div id="project-fields" hidden>
+                <label for="project-summary">Summary</label>
+                <textarea id="project-summary" rows="3" placeholder="What it does, and one interesting decision you made."></textarea>
+
+                <label for="project-technologies">Technologies</label>
+                <input id="project-technologies" placeholder="Java 21, PostgreSQL">
+
+                <label for="project-code">Link to the code</label>
+                <input id="project-code" inputmode="url" placeholder="https://github.com/…">
+
+                <details id="project-options">
+                    <summary>Picture and other options</summary>
+
+                    <label for="project-image">Address of a picture</label>
+                    <input id="project-image" inputmode="url" placeholder="https://…">
+
+                    <label for="project-image-description">What the picture shows, for people who can't see it</label>
+                    <input id="project-image-description">
+
+                    <label for="project-status">Status</label>
+                    <input id="project-status" placeholder="In development">
+
+                    <label for="project-article-url">Link to an article that is already online, instead of writing one here</label>
+                    <input id="project-article-url" inputmode="url" placeholder="https://…">
+                </details>
+
+                <h2>Article about the project</h2>
+            </div>
 
             <div class="tools">
                 <button type="button" id="preview-toggle" aria-pressed="false">Preview</button>
