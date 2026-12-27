@@ -5,8 +5,8 @@ How to use the blog, step by step. To set up a new server, see
 
 | Open | For |
 |---|---|
-| [Editor](https://blog-api-8704.onrender.com) | writing and publishing |
-| [Blog](https://hhaaon.github.io/personal-website/blog.html) | what readers see |
+| [Editor](https://blog-api-8704.onrender.com) | articles and projects |
+| [Website](https://hhaaon.github.io/personal-website/) | what visitors see |
 | [Render](https://dashboard.render.com) | the server: deploys and logs |
 | [Neon](https://console.neon.tech) | the database |
 
@@ -40,6 +40,34 @@ Ctrl+S does the same as **Save draft** or **Save changes**.
 
 Text that is not saved yet stays in your browser. It is back when you open the
 editor again, even if your sign-in has ended.
+
+## Your projects
+
+In the editor, choose **Projects**. The list shows the projects of the website's
+homepage.
+
+| To | Do this |
+|---|---|
+| add a project | Choose **New project**, write a name and a summary, then **Publish**. |
+| change one | Pick it in the list, then **Save changes**. |
+| move one | Use the arrows next to its name. This is saved at once. |
+| hide one | **Unpublish** |
+| show a large picture | Move the project to the top and fill in **Address of a picture** under **Picture and other options**. Only the first project is shown large. |
+
+An empty line in the summary starts a new paragraph.
+
+### Write an article about a project
+
+1. Pick the project.
+2. Write under **Article about the project**, in [Markdown](#markdown). Or choose
+   **Open a Markdown file**, for example to start from the project's README.
+3. Choose **Preview**, then **Save changes** (or **Publish** for a new project).
+
+The project gets its own page, and the homepage links to it as "Case study".
+
+Knowledge and Knowledge OS link to pages made by hand instead, through **Link to
+an article that is already online**. An article that you write here takes the
+place of that link.
 
 ## Markdown
 
@@ -103,13 +131,15 @@ you have made in the editor since.
 
 ## Keep a copy
 
-Your articles are stored only in the database, so save a copy now and then:
+Your articles and projects are stored only in the database, so save a copy now and then:
 
 1. Sign in to the editor.
 2. In the same browser, open
    [all articles, drafts included](https://blog-api-8704.onrender.com/admin/posts?size=100)
    (up to 100).
 3. Press Ctrl+S and keep the file.
+4. Do the same with
+   [all projects](https://blog-api-8704.onrender.com/admin/projects).
 
 ## When something goes wrong
 
@@ -122,6 +152,7 @@ Your articles are stored only in the database, so save a copy now and then:
 | "Too many attempts" | Wait as long as the message says. |
 | "This account may not publish" | Sign in with your own author account. |
 | "This article was changed on another device" | **OK** replaces the other version with your text. **Cancel** saves nothing: copy your text, reload the page and open the article from the list. |
+| "This project was changed on another device" | The same as for an article. |
 | An article is missing on the blog | Open it in the editor. If it says "Draft", choose **Publish**. |
 | A picture is missing | Its address must start with `https://`, and capital letters matter. A new picture needs a few minutes to go online. |
 

@@ -52,6 +52,7 @@ public class SecurityConfig {
     /** For every visitor. What the editor loads still needs a sign-in. */
     private static final String[] PUBLIC_PAGES = {
             "/posts/**",
+            "/projects",
             "/",
             "/index.html",
             "/editor/**"
@@ -153,7 +154,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/posts")
                         .hasRole("ADMIN")
 
-                        .requestMatchers("/admin/**")
+                        .requestMatchers("/projects/**", "/admin/**")
                         .hasRole("ADMIN")
 
                         .anyRequest()
@@ -242,6 +243,7 @@ public class SecurityConfig {
 
         source.registerCorsConfiguration("/posts", config);
         source.registerCorsConfiguration("/posts/**", config);
+        source.registerCorsConfiguration("/projects", config);
 
         return source;
     }
